@@ -15,7 +15,7 @@ START = "S"
 
 # 4-neighbourhood: up, down, left, right
 DIRECTIONS = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-
+SUPER_IMPORTANTE = 1
 
 @dataclass
 class Level:
