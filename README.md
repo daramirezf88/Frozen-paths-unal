@@ -6,14 +6,31 @@ Juego de pistas de hielo en pixel art (inspirado en los acertijos de hielo de Po
 
 > Estado: **POC** (prueba de concepto).
 
-## Ejecutar
+## Instalación
+
+Requiere Python 3.10 o superior.
+
+**Opción A: conda**
 
 ```bash
 conda env create -f environment.yml
 conda activate frozen-paths
-python main.py            # o: python main.py --level 3
-pytest -q                 # tests del modelo y del solver
-python docs/build_document.py   # regenera el documento Word
+```
+
+**Opción B: pip + venv (sin conda)**
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Ejecutar
+
+```bash
+python main.py                   # o: python main.py --level 3
+pytest -q                        # tests del modelo y del solver
+python docs/build_document.py    # regenera el documento Word
 ```
 
 ### Controles
@@ -44,6 +61,7 @@ Detalle completo y demostraciones en [`docs/Frozen_Paths_Documento.docx`](docs/F
 frozen-paths/
 ├── main.py                     # punto de entrada (pygame)
 ├── environment.yml             # entorno conda
+├── requirements.txt            # entorno pip (sin conda)
 ├── levels/                     # niveles en JSON
 │   ├── level_01.json
 │   ├── level_02.json
