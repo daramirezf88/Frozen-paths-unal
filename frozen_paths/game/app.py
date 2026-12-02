@@ -1,4 +1,4 @@
-"""Game loop: manual play + optimal solution overlay."""
+"""Game loop: level menu, manual play and optimal solution overlay."""
 
 from pathlib import Path
 
@@ -8,6 +8,7 @@ from frozen_paths.analysis import hamiltonian_path_feasible
 from frozen_paths.game.config import (
     FOOTER_HEIGHT, FPS, HUD_HEIGHT, MARGIN, MIN_WIDTH, PALETTE, SCALE, TILE,
 )
+from frozen_paths.game.menu import LevelMenu
 from frozen_paths.game.pixel_art import SpriteSheet
 from frozen_paths.game.pixel_font import render_text, text_width
 from frozen_paths.graph import Cell
@@ -21,24 +22,45 @@ KEY_TO_DIR = {
     pygame.K_RIGHT: (0, 1),
 }
 
-CONTROLS = "Flechas Z:deshacer R:reset S:sol N/P:nivel"
+CONTROLS = "Flechas Z:deshacer R:reset S:sol Esc:menu"
 
 
 class Game:
-    def __init__(self, level_paths: list[Path], start_index: int = 0) -> None:
+    def __init__(self, level_paths: list[Path], start_index: int | None = None) -> None:
         pygame.init()
         pygame.display.set_caption("Frozen Paths")
-        self.level_paths = level_paths
         self.sprites = SpriteSheet()
         self.clock = pygame.time.Clock()
-        self.load(start_index)
+
+        # All levels are parsed up front: the menu needs their size and feasibility
+        self.levels = []
+        self.feasibility = []
+        for path in level_paths:
+            level = load_level(path)
+            feasible, _ = hamiltonian_path_feasible(level.graph, level.start)
+            self.levels.append(level)
+            self.feasibility.append(feasible)
+
+        self.best_scores: dict[int, int] = {}  # level index -> best completed score
+        self.menu = LevelMenu(self.levels, self.feasibility, self.best_scores)
+
+        if start_index is None:
+            self.open_menu()
+        else:
+            self.load(start_index)
 
     # ---------- state ----------
 
+    def open_menu(self) -> None:
+        self.mode = "menu"
+        self._set_canvas(*self.menu.size())
+
     def load(self, index: int) -> None:
-        self.index = index % len(self.level_paths)
-        self.level = load_level(self.level_paths[self.index])
-        self.feasible, _ = hamiltonian_path_feasible(self.level.graph, self.level.start)
+        self.mode = "play"
+        self.index = index % len(self.levels)
+        self.menu.selected = self.index
+        self.level = self.levels[self.index]
+        self.feasible = self.feasibility[self.index]
         self.solution: Solution | None = None
         self.solved = False  # solver already ran (solution may still be None)
         self.show_solution = False
@@ -54,8 +76,12 @@ class Game:
         board_h = self.level.rows * TILE
         width = max(board_w + 2 * MARGIN, MIN_WIDTH)
         height = HUD_HEIGHT + board_h + 2 * MARGIN + FOOTER_HEIGHT
-        self.canvas = pygame.Surface((width, height))
         self.board_origin = ((width - board_w) // 2, HUD_HEIGHT + MARGIN)
+        self._set_canvas(width, height)
+
+    def _set_canvas(self, width: int, height: int) -> None:
+        """Low-res canvas where everything is drawn, and the scaled window."""
+        self.canvas = pygame.Surface((width, height))
         self.screen = pygame.display.set_mode((width * SCALE, height * SCALE))
 
     @property
@@ -84,6 +110,9 @@ class Game:
             return
         self.score += graph.weight(self.path[-1], target)
         self.path.append(target)
+        if self.won:
+            previous = self.best_scores.get(self.index, -1)
+            self.best_scores[self.index] = max(previous, self.score)
 
     def undo(self) -> None:
         if len(self.path) > 1:
@@ -100,8 +129,14 @@ class Game:
 
     def handle_key(self, key: int) -> bool:
         """Returns False when the game should quit."""
+        if self.mode == "menu":
+            action = self.menu.handle_key(key)
+            if action == "play":
+                self.load(self.menu.selected)
+            return action != "quit"
+
         if key == pygame.K_ESCAPE:
-            return False
+            self.open_menu()
         if key in KEY_TO_DIR:
             self.try_move(*KEY_TO_DIR[key])
         elif key in (pygame.K_z, pygame.K_BACKSPACE):
@@ -134,6 +169,15 @@ class Game:
         self.text(msg, (x, y), color)
 
     def draw(self) -> None:
+        if self.mode == "menu":
+            self.menu.draw(self.canvas, self.sprites.skater)
+        else:
+            self.draw_game()
+        # Nearest-neighbour upscale = crisp pixels
+        pygame.transform.scale(self.canvas, self.screen.get_size(), self.screen)
+        pygame.display.flip()
+
+    def draw_game(self) -> None:
         self.canvas.fill(PALETTE["bg"])
         self.draw_board()
         self.draw_trail()
@@ -143,9 +187,6 @@ class Game:
         self.canvas.blit(self.sprites.skater, self.cell_pos(self.path[-1]))
         self.draw_hud()
         self.draw_footer()
-        # Nearest-neighbour upscale = crisp pixels
-        pygame.transform.scale(self.canvas, self.screen.get_size(), self.screen)
-        pygame.display.flip()
 
     def draw_board(self) -> None:
         visited = set(self.path)
@@ -196,7 +237,7 @@ class Game:
         width = self.canvas.get_width()
         pygame.draw.rect(self.canvas, PALETTE["hud"], (0, 0, width, HUD_HEIGHT))
 
-        title = f"{self.index + 1}/{len(self.level_paths)} {self.level.name}"
+        title = f"{self.index + 1}/{len(self.levels)} {self.level.name}"
         self.text(title, (4, 4))
         tag, color = ("Viable", "win") if self.feasible else ("Imposible", "lose")
         self.text_right(tag, 4, color)

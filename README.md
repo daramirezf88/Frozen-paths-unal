@@ -28,7 +28,8 @@ pip install -r requirements.txt
 ## Ejecutar
 
 ```bash
-python main.py                   # o: python main.py --level 3
+python main.py                   # abre el menú de niveles
+python main.py --level 3         # salta el menú
 pytest -q                        # tests del modelo y del solver
 python docs/build_document.py    # regenera el documento Word
 ```
@@ -37,12 +38,14 @@ python docs/build_document.py    # regenera el documento Word
 
 | Tecla | Acción |
 |---|---|
+| Flechas (menú) | Elegir nivel |
+| Enter / Espacio (menú) | Jugar el nivel |
 | Flechas | Mover al patinador |
 | Z / Backspace | Deshacer |
 | R | Reiniciar nivel |
 | S | Mostrar/ocultar solución óptima |
 | N / P | Nivel siguiente / anterior |
-| Esc | Salir |
+| Esc | Volver al menú (en el menú: salir) |
 
 ## Modelo matemático (resumen)
 
@@ -73,6 +76,7 @@ frozen-paths/
 │   ├── solver.py               # backtracking: camino hamiltoniano de peso máximo
 │   └── game/
 │       ├── app.py              # loop, reglas R1-R4, HUD, overlay de solución
+│       ├── menu.py             # selector de niveles con miniatura
 │       ├── config.py           # paleta, tamaño de tile, escala
 │       ├── pixel_art.py        # sprites procedurales (patinador, roca, hielo)
 │       └── pixel_font.py       # fuente bitmap 3x5
@@ -81,6 +85,8 @@ frozen-paths/
     ├── build_document.py       # genera el Word con python-docx
     ├── Frozen_Paths_Documento.docx
     └── screenshot.png
+└── notes/
+    └── MANUAL_CODIGO.md        # explicación del código (interno, no entregable)
 ```
 
 ### Formato de nivel
@@ -113,6 +119,7 @@ frozen-paths/
 - [x] Chequeo de conectividad y bipartición (condición necesaria)
 - [x] Solver backtracking con poda por cota superior
 - [x] Tablero pygame en pixel art con movimiento manual, deshacer y reinicio
+- [x] Menú de selección de niveles (miniatura, viabilidad, mejor puntaje)
 - [x] Overlay de la solución óptima y comparación de puntaje
 - [x] Tests con pytest
 - [x] Documento Word preliminar con definiciones y demostraciones
