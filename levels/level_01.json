@@ -1,0 +1,13 @@
+{
+  "name": "Primer deslizamiento",
+  "grid": [
+    "S..",
+    "...",
+    "..."
+  ],
+  "default_weight": 1,
+  "weights": [
+    {"a": [1, 1], "b": [1, 2], "w": 3},
+    {"a": [2, 0], "b": [2, 1], "w": 2}
+  ]
+}

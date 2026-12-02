@@ -1,0 +1,231 @@
+"""Game loop: manual play + optimal solution overlay."""
+
+from pathlib import Path
+
+import pygame
+
+from frozen_paths.analysis import hamiltonian_path_feasible
+from frozen_paths.game.config import (
+    FOOTER_HEIGHT, FPS, HUD_HEIGHT, MARGIN, MIN_WIDTH, PALETTE, SCALE, TILE,
+)
+from frozen_paths.game.pixel_art import SpriteSheet
+from frozen_paths.game.pixel_font import render_text, text_width
+from frozen_paths.graph import Cell
+from frozen_paths.level import load_level
+from frozen_paths.solver import Solution, solve
+
+KEY_TO_DIR = {
+    pygame.K_UP: (-1, 0),
+    pygame.K_DOWN: (1, 0),
+    pygame.K_LEFT: (0, -1),
+    pygame.K_RIGHT: (0, 1),
+}
+
+CONTROLS = "Flechas Z:deshacer R:reset S:sol N/P:nivel"
+
+
+class Game:
+    def __init__(self, level_paths: list[Path], start_index: int = 0) -> None:
+        pygame.init()
+        pygame.display.set_caption("Frozen Paths")
+        self.level_paths = level_paths
+        self.sprites = SpriteSheet()
+        self.clock = pygame.time.Clock()
+        self.load(start_index)
+
+    # ---------- state ----------
+
+    def load(self, index: int) -> None:
+        self.index = index % len(self.level_paths)
+        self.level = load_level(self.level_paths[self.index])
+        self.feasible, _ = hamiltonian_path_feasible(self.level.graph, self.level.start)
+        self.solution: Solution | None = None
+        self.solved = False  # solver already ran (solution may still be None)
+        self.show_solution = False
+        self._resize()
+        self.reset()
+
+    def reset(self) -> None:
+        self.path: list[Cell] = [self.level.start]
+        self.score = 0
+
+    def _resize(self) -> None:
+        board_w = self.level.cols * TILE
+        board_h = self.level.rows * TILE
+        width = max(board_w + 2 * MARGIN, MIN_WIDTH)
+        height = HUD_HEIGHT + board_h + 2 * MARGIN + FOOTER_HEIGHT
+        self.canvas = pygame.Surface((width, height))
+        self.board_origin = ((width - board_w) // 2, HUD_HEIGHT + MARGIN)
+        self.screen = pygame.display.set_mode((width * SCALE, height * SCALE))
+
+    @property
+    def total_cells(self) -> int:
+        return len(self.level.graph.vertices)
+
+    @property
+    def won(self) -> bool:
+        return len(self.path) == self.total_cells
+
+    @property
+    def stuck(self) -> bool:
+        if self.won:
+            return False
+        visited = set(self.path)
+        for nb in self.level.graph.neighbors(self.path[-1]):
+            if nb not in visited:
+                return False
+        return True
+
+    def try_move(self, dr: int, dc: int) -> None:
+        r, c = self.path[-1]
+        target = (r + dr, c + dc)
+        graph = self.level.graph
+        if not graph.has_edge(self.path[-1], target) or target in self.path:
+            return
+        self.score += graph.weight(self.path[-1], target)
+        self.path.append(target)
+
+    def undo(self) -> None:
+        if len(self.path) > 1:
+            last = self.path.pop()
+            self.score -= self.level.graph.weight(self.path[-1], last)
+
+    def toggle_solution(self) -> None:
+        if not self.solved:
+            self.solution = solve(self.level.graph, self.level.start)
+            self.solved = True
+        self.show_solution = not self.show_solution
+
+    # ---------- input ----------
+
+    def handle_key(self, key: int) -> bool:
+        """Returns False when the game should quit."""
+        if key == pygame.K_ESCAPE:
+            return False
+        if key in KEY_TO_DIR:
+            self.try_move(*KEY_TO_DIR[key])
+        elif key in (pygame.K_z, pygame.K_BACKSPACE):
+            self.undo()
+        elif key == pygame.K_r:
+            self.reset()
+        elif key == pygame.K_s:
+            self.toggle_solution()
+        elif key == pygame.K_n:
+            self.load(self.index + 1)
+        elif key == pygame.K_p:
+            self.load(self.index - 1)
+        return True
+
+    # ---------- drawing ----------
+
+    def cell_pos(self, cell: Cell) -> tuple[int, int]:
+        ox, oy = self.board_origin
+        return ox + cell[1] * TILE, oy + cell[0] * TILE
+
+    def cell_center(self, cell: Cell) -> tuple[int, int]:
+        x, y = self.cell_pos(cell)
+        return x + TILE // 2, y + TILE // 2
+
+    def text(self, msg: str, pos: tuple[int, int], color: str = "text") -> None:
+        self.canvas.blit(render_text(msg, PALETTE[color]), pos)
+
+    def text_right(self, msg: str, y: int, color: str = "text") -> None:
+        x = self.canvas.get_width() - text_width(msg) - 4
+        self.text(msg, (x, y), color)
+
+    def draw(self) -> None:
+        self.canvas.fill(PALETTE["bg"])
+        self.draw_board()
+        self.draw_trail()
+        if self.show_solution:
+            self.draw_solution()
+        self.draw_weights()
+        self.canvas.blit(self.sprites.skater, self.cell_pos(self.path[-1]))
+        self.draw_hud()
+        self.draw_footer()
+        # Nearest-neighbour upscale = crisp pixels
+        pygame.transform.scale(self.canvas, self.screen.get_size(), self.screen)
+        pygame.display.flip()
+
+    def draw_board(self) -> None:
+        visited = set(self.path)
+        for r in range(self.level.rows):
+            for c in range(self.level.cols):
+                cell = (r, c)
+                pos = self.cell_pos(cell)
+                if cell in self.level.blocked:
+                    self.canvas.blit(self.sprites.ice, pos)
+                    self.canvas.blit(self.sprites.rock, pos)
+                elif cell in visited:
+                    self.canvas.blit(self.sprites.ice_visited, pos)
+                else:
+                    self.canvas.blit(self.sprites.ice, pos)
+
+        # Start marker: small green corner
+        x, y = self.cell_pos(self.level.start)
+        pygame.draw.rect(self.canvas, PALETTE["start"], (x + 1, y + 1, 3, 3))
+
+    def draw_weights(self) -> None:
+        """Badge on edges heavier than 1, placed on the shared tile border."""
+        for u, v, w in self.level.graph.edges():
+            if w <= 1:
+                continue
+            (x1, y1), (x2, y2) = self.cell_center(u), self.cell_center(v)
+            mx, my = (x1 + x2) // 2, (y1 + y2) // 2
+            label = render_text(str(w), PALETTE["outline"])
+            badge = pygame.Rect(0, 0, label.get_width() + 4, label.get_height() + 4)
+            badge.center = (mx, my)
+            pygame.draw.rect(self.canvas, PALETTE["outline"], badge)
+            pygame.draw.rect(self.canvas, PALETTE["gold"], badge.inflate(-2, -2))
+            self.canvas.blit(label, (badge.x + 2, badge.y + 2))
+
+    def draw_trail(self) -> None:
+        if len(self.path) > 1:
+            points = [self.cell_center(c) for c in self.path]
+            pygame.draw.lines(self.canvas, PALETTE["trail"], False, points, 1)
+
+    def draw_solution(self) -> None:
+        if self.solution is None:
+            return
+        points = [self.cell_center(c) for c in self.solution.path]
+        pygame.draw.lines(self.canvas, PALETTE["solution"], False, points, 2)
+        end_x, end_y = points[-1]
+        pygame.draw.rect(self.canvas, PALETTE["solution"], (end_x - 2, end_y - 2, 5, 5))
+
+    def draw_hud(self) -> None:
+        width = self.canvas.get_width()
+        pygame.draw.rect(self.canvas, PALETTE["hud"], (0, 0, width, HUD_HEIGHT))
+
+        title = f"{self.index + 1}/{len(self.level_paths)} {self.level.name}"
+        self.text(title, (4, 4))
+        tag, color = ("Viable", "win") if self.feasible else ("Imposible", "lose")
+        self.text_right(tag, 4, color)
+
+        stats = f"Puntos {self.score}  Celdas {len(self.path)}/{self.total_cells}"
+        self.text(stats, (4, 13), "muted")
+        if self.solved:
+            best = "-" if self.solution is None else str(self.solution.score)
+            self.text_right(f"Optimo {best}", 13, "gold")
+
+    def draw_footer(self) -> None:
+        y = self.canvas.get_height() - FOOTER_HEIGHT + 1
+        if self.won:
+            self.text("Pista completa! N: siguiente", (4, y), "win")
+        elif self.stuck:
+            self.text("Sin salida. Z deshacer / R reset", (4, y), "lose")
+        else:
+            self.text(CONTROLS, (4, y), "muted")
+
+    # ---------- loop ----------
+
+    def run(self) -> None:
+        running = True
+        while running:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+                elif event.type == pygame.KEYDOWN:
+                    running = self.handle_key(event.key)
+            self.draw()
+            self.clock.tick(FPS)
+        pygame.quit()

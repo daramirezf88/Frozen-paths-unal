@@ -1,0 +1,10 @@
+name: frozen-paths
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pytest
+  - pip:
+      - pygame>=2.6
+      - python-docx
