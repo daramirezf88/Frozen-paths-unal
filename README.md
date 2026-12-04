@@ -101,6 +101,11 @@ frozen-paths/
 ```
 
 `.` hielo, `#` roca, `S` inicio. `weights` sobrescribe el peso de aristas existentes.
+Las celdas con preguntas se configuran opcionalmente con `questions`, cada una
+con `cell` (fila y columna), `question` y `bonus`. Una respuesta correcta suma
+la bonificación indicada; cada pregunta se activa una sola vez por partida.
+El popup bloquea el movimiento hasta responder con clic o con las teclas `1`/`2`.
+El nivel demostrativo 6x6 está en `levels/level_04.json`.
 
 ## Plan de implementación
 

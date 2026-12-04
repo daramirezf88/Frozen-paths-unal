@@ -4,7 +4,7 @@ Grid symbols:  '.' ice   '#' rock (blocked)   'S' start (ice)
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from frozen_paths.graph import Cell, WeightedGraph
@@ -25,6 +25,13 @@ class Level:
     start: Cell
     blocked: set[Cell]
     graph: WeightedGraph
+    questions: dict[Cell, "InteractiveQuestion"] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class InteractiveQuestion:
+    prompt: str
+    bonus: int
 
 
 def parse_level(data: dict) -> Level:
@@ -35,6 +42,7 @@ def parse_level(data: dict) -> Level:
     graph = WeightedGraph()
     blocked: set[Cell] = set()
     start = None
+    questions: dict[Cell, InteractiveQuestion] = {}
 
     for r, line in enumerate(grid):
         if len(line) != cols:
@@ -64,7 +72,21 @@ def parse_level(data: dict) -> Level:
             raise ValueError(f"Weight defined on non-existent edge {u}-{v}")
         graph.add_edge(u, v, item["w"])
 
-    return Level(data.get("name", "Unnamed"), rows, cols, start, blocked, graph)
+    for item in data.get("questions", []):
+        cell = tuple(item["cell"])
+        if cell not in graph.vertices:
+            raise ValueError(f"Question defined on non-existent ice cell {cell}")
+        if cell in questions:
+            raise ValueError(f"Multiple questions defined for cell {cell}")
+        prompt = item.get("question", "")
+        bonus = item.get("bonus", 0)
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError(f"Question at {cell} must have non-empty text")
+        if not isinstance(bonus, int) or isinstance(bonus, bool) or bonus < 0:
+            raise ValueError(f"Question bonus at {cell} must be a non-negative integer")
+        questions[cell] = InteractiveQuestion(prompt.strip(), bonus)
+
+    return Level(data.get("name", "Unnamed"), rows, cols, start, blocked, graph, questions)
 
 
 def load_level(path: str | Path) -> Level:

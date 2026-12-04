@@ -12,7 +12,7 @@ from frozen_paths.game.menu import LevelMenu
 from frozen_paths.game.pixel_art import SpriteSheet
 from frozen_paths.game.pixel_font import render_text, text_width
 from frozen_paths.graph import Cell
-from frozen_paths.level import load_level
+from frozen_paths.level import InteractiveQuestion, load_level
 from frozen_paths.solver import Solution, solve
 
 KEY_TO_DIR = {
@@ -70,6 +70,10 @@ class Game:
     def reset(self) -> None:
         self.path: list[Cell] = [self.level.start]
         self.score = 0
+        self.answered_questions: set[Cell] = set()
+        self.active_question: Cell | None = None
+        self.question_buttons: list[tuple[pygame.Rect, bool]] = []
+        self._activate_question(self.level.start)
 
     def _resize(self) -> None:
         board_w = self.level.cols * TILE
@@ -103,6 +107,8 @@ class Game:
         return True
 
     def try_move(self, dr: int, dc: int) -> None:
+        if self.active_question is not None:
+            return
         r, c = self.path[-1]
         target = (r + dr, c + dc)
         graph = self.level.graph
@@ -110,11 +116,41 @@ class Game:
             return
         self.score += graph.weight(self.path[-1], target)
         self.path.append(target)
+        self._activate_question(target)
         if self.won:
             previous = self.best_scores.get(self.index, -1)
             self.best_scores[self.index] = max(previous, self.score)
 
+    def _activate_question(self, cell: Cell) -> None:
+        if cell in self.level.questions and cell not in self.answered_questions:
+            self.active_question = cell
+
+    def answer_question(self, correct: bool) -> None:
+        if self.active_question is None:
+            return
+        cell = self.active_question
+        question = self.level.questions[cell]
+        self.answered_questions.add(cell)
+        if correct:
+            self.score += question.bonus
+        self.active_question = None
+        if self.won:
+            previous = self.best_scores.get(self.index, -1)
+            self.best_scores[self.index] = max(previous, self.score)
+
+    def handle_mouse(self, position: tuple[int, int]) -> None:
+        if self.active_question is None:
+            return
+        # Mouse coordinates are in the upscaled window; buttons use canvas pixels.
+        point = (position[0] // SCALE, position[1] // SCALE)
+        for rect, correct in self.question_buttons:
+            if rect.collidepoint(point):
+                self.answer_question(correct)
+                return
+
     def undo(self) -> None:
+        if self.active_question is not None:
+            return
         if len(self.path) > 1:
             last = self.path.pop()
             self.score -= self.level.graph.weight(self.path[-1], last)
@@ -134,6 +170,13 @@ class Game:
             if action == "play":
                 self.load(self.menu.selected)
             return action != "quit"
+
+        if self.active_question is not None:
+            if key == pygame.K_1:
+                self.answer_question(True)
+            elif key == pygame.K_2:
+                self.answer_question(False)
+            return True
 
         if key == pygame.K_ESCAPE:
             self.open_menu()
@@ -187,6 +230,8 @@ class Game:
         self.canvas.blit(self.sprites.skater, self.cell_pos(self.path[-1]))
         self.draw_hud()
         self.draw_footer()
+        if self.active_question is not None:
+            self.draw_question_popup()
 
     def draw_board(self) -> None:
         visited = set(self.path)
@@ -205,6 +250,14 @@ class Game:
         # Start marker: small green corner
         x, y = self.cell_pos(self.level.start)
         pygame.draw.rect(self.canvas, PALETTE["start"], (x + 1, y + 1, 3, 3))
+
+        for cell in self.level.questions:
+            x, y = self.cell_pos(cell)
+            badge = pygame.Rect(x + TILE - 8, y + 1, 7, 8)
+            color = PALETTE["muted"] if cell in self.answered_questions else PALETTE["question"]
+            pygame.draw.rect(self.canvas, PALETTE["outline"], badge)
+            pygame.draw.rect(self.canvas, color, badge.inflate(-2, -2))
+            self.canvas.blit(render_text("?", PALETTE["outline"]), (badge.x + 2, badge.y + 1))
 
     def draw_weights(self) -> None:
         """Badge on edges heavier than 1, placed on the shared tile border."""
@@ -257,6 +310,51 @@ class Game:
         else:
             self.text(CONTROLS, (4, y), "muted")
 
+    def draw_question_popup(self) -> None:
+        question: InteractiveQuestion = self.level.questions[self.active_question]
+        width, height = self.canvas.get_size()
+        panel_w = min(width - 8, 156)
+        text_w = panel_w - 16
+        lines: list[str] = []
+        line = ""
+        for word in question.prompt.split():
+            candidate = word if not line else f"{line} {word}"
+            if line and text_width(candidate) > text_w:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        if line:
+            lines.append(line)
+
+        button_w, button_h, gap = panel_w - 20, 12, 3
+        panel_h = 18 + len(lines) * 7 + 4 + button_h * 2 + gap + 6
+        panel = pygame.Rect((width - panel_w) // 2, (height - panel_h) // 2, panel_w, panel_h)
+
+        veil = pygame.Surface((width, height), pygame.SRCALPHA)
+        veil.fill((0, 0, 0, 150))
+        self.canvas.blit(veil, (0, 0))
+        pygame.draw.rect(self.canvas, PALETTE["outline"], panel)
+        pygame.draw.rect(self.canvas, PALETTE["modal"], panel.inflate(-2, -2))
+        pygame.draw.rect(self.canvas, PALETTE["question"], (panel.x + 2, panel.y + 2, panel_w - 4, 2))
+
+        text_y = panel.y + 8
+        for line in lines:
+            text = render_text(line, PALETTE["text"])
+            self.canvas.blit(text, (panel.centerx - text.get_width() // 2, text_y))
+            text_y += 7
+
+        self.question_buttons = []
+        options = ((True, "Respuesta correcta"), (False, "Respuesta incorrecta"))
+        for correct, label in options:
+            rect = pygame.Rect(panel.centerx - button_w // 2, text_y + 3, button_w, button_h)
+            pygame.draw.rect(self.canvas, PALETTE["outline"], rect)
+            pygame.draw.rect(self.canvas, PALETTE["button"], rect.inflate(-2, -2))
+            text = render_text(label, PALETTE["text"])
+            self.canvas.blit(text, (rect.centerx - text.get_width() // 2, rect.centery - text.get_height() // 2))
+            self.question_buttons.append((rect, correct))
+            text_y += button_h + gap
+
     # ---------- loop ----------
 
     def run(self) -> None:
@@ -267,6 +365,8 @@ class Game:
                     running = False
                 elif event.type == pygame.KEYDOWN:
                     running = self.handle_key(event.key)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    self.handle_mouse(event.pos)
             self.draw()
             self.clock.tick(FPS)
         pygame.quit()
