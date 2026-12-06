@@ -1,7 +1,7 @@
 # Manual del código (uso interno, no entregable)
 
 Guía para entender cómo está construido Frozen Paths y poder responder preguntas de verificación sobre el código. Está pensada para leerse de arriba hacia abajo con el proyecto abierto en PyCharm.
-
+manual
 ---
 
 ## 1. Idea general en una frase
