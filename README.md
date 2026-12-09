@@ -41,6 +41,7 @@ python docs/build_document.py    # regenera el documento Word
 | Flechas (menú) | Elegir nivel |
 | Enter / Espacio (menú) | Jugar el nivel |
 | Flechas | Mover al patinador |
+| V / F | Responder la pregunta de un iceberg (Esc la cancela) |
 | Z / Backspace | Deshacer |
 | R | Reiniciar nivel |
 | S | Mostrar/ocultar solución óptima |
@@ -66,20 +67,21 @@ frozen-paths/
 ├── environment.yml             # entorno conda
 ├── requirements.txt            # entorno pip (sin conda)
 ├── levels/                     # niveles en JSON
-│   ├── level_01.json
-│   ├── level_02.json
-│   └── level_03.json
+│   ├── level_01.json           # Tutorial 1 ("tutorial": true)
+│   ├── level_02.json           # Tutorial 2: icebergs (?)
+│   └── level_03.json           # Nivel 1: 7x6 con rocas e icebergs
 ├── frozen_paths/
 │   ├── graph.py                # WeightedGraph: G = (V, E, w)
 │   ├── level.py                # JSON -> Level (grilla, rocas, inicio, grafo)
 │   ├── analysis.py             # conectividad, bipartición, condición de paridad
 │   ├── solver.py               # backtracking: camino hamiltoniano de peso máximo
+│   ├── logic.py                # fórmulas, tablas de verdad y generador de preguntas
 │   └── game/
 │       ├── app.py              # loop, reglas R1-R4, HUD, overlay de solución
 │       ├── menu.py             # selector de niveles con miniatura
 │       ├── config.py           # paleta, tamaño de tile, escala
 │       ├── pixel_art.py        # sprites procedurales (patinador, roca, hielo)
-│       └── pixel_font.py       # fuente bitmap 3x5
+│       └── text.py             # texto nítido con fuente real, dibujado tras escalar
 ├── tests/                      # pytest: nivel, análisis, solver
 └── docs/
     ├── build_document.py       # genera el Word con python-docx
@@ -100,12 +102,21 @@ frozen-paths/
 }
 ```
 
-`.` hielo, `#` roca, `S` inicio. `weights` sobrescribe el peso de aristas existentes.
-Las celdas con preguntas se configuran opcionalmente con `questions`, cada una
-con `cell` (fila y columna), `question` y `bonus`. Una respuesta correcta suma
-la bonificación indicada; cada pregunta se activa una sola vez por partida.
-El popup bloquea el movimiento hasta responder con clic o con las teclas `1`/`2`.
-El nivel demostrativo 6x6 está en `levels/level_04.json`.
+`.` hielo, `#` roca, `S` inicio, `?` **iceberg**. `weights` sobrescribe el peso de aristas existentes.
+
+## Icebergs lógicos (`?`)
+
+Una celda `?` es un pedazo de iceberg que tapa el hielo (sigue siendo un vértice del grafo, así que el análisis de paridad y el solver no cambian). Al intentar entrar aparece una pregunta de lógica proposicional. Se responde con **V** (verdadero) o **F** (falso): si acierta, el hielo se rompe y el patinador avanza; si falla, el iceberg sigue ahí, suma un *fallo* y la siguiente vez sale otra pregunta. Las celdas `?` **adyacentes forman un solo iceberg**: una respuesta correcta rompe todas sus celdas a la vez.
+
+Las respuestas **no están escritas en ningún lado**: `frozen_paths/logic.py` arma cada pregunta al azar y la respuesta sale de evaluar la fórmula (tablas de verdad). Tipos, tomados del Apéndice A del libro:
+
+| Tipo | Ejemplo | Fuente |
+|---|---|---|
+| `valor` | «SUPONGA QUE P ES VERDADERA Y Q FALSA. ¿Es verdadero SI P ENTONCES Q?» o con hechos concretos («SI 7 ES PAR ENTONCES 3 ES MAYOR QUE 5») | Fig. A.1, Obs. A.6 (antecedente falso), Ej. A.7 |
+| `equivalencia` | «¿Son equivalentes `SI P ENTONCES Q` y `(NO P) O Q`?» | Ej. A.4, A.5, Ejercicios 1, 2, 3(k) |
+| `tautologia` | «¿Es verdadera para cualquier valor de P y Q: `P O (NO P)`?» | Ejercicio 3 |
+
+Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator` que devuelva una `Question` con `answer` calculada por `evaluate`, `equivalent` o `is_tautology`, y agregar `"nombre"` a `KINDS`.
 
 ## Plan de implementación
 
@@ -128,6 +139,7 @@ El nivel demostrativo 6x6 está en `levels/level_04.json`.
 - [x] Overlay de la solución óptima y comparación de puntaje
 - [x] Tests con pytest
 - [x] Documento Word preliminar con definiciones y demostraciones
+- [x] Icebergs lógicos: preguntas de lógica proposicional generadas y resueltas por programa
 
 ### Entrega final
 - [ ] Visualización paso a paso del backtracking (`on_step` en `solver.py`)

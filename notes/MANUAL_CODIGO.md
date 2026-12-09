@@ -1,7 +1,7 @@
 # Manual del código (uso interno, no entregable)
 
 Guía para entender cómo está construido Frozen Paths y poder responder preguntas de verificación sobre el código. Está pensada para leerse de arriba hacia abajo con el proyecto abierto en PyCharm.
-manual
+
 ---
 
 ## 1. Idea general en una frase
@@ -18,7 +18,7 @@ levels/*.json  ──►  level.py  ──►  graph.py (WeightedGraph)
                  analysis.py        solver.py         game/app.py
                  (¿es posible?)     (óptimo)          (jugar y dibujar)
                                                           │
-                                         game/menu.py, pixel_art.py, pixel_font.py, config.py
+                                         game/menu.py, pixel_art.py, text.py, config.py
 ```
 
 - **Capa matemática** (`graph.py`, `level.py`, `analysis.py`, `solver.py`): no importa pygame. Se puede usar y probar sin ventana. Es lo que se evalúa en "rigor" y "fidelidad al modelo".
@@ -137,9 +137,9 @@ Todo se dibuja en un `Surface` pequeño llamado `canvas` (por ejemplo 176x128) y
 
 Para editar el patinador basta con cambiar letras en `SKATER`. Si una fila no tiene 16 caracteres, salta un `assert`.
 
-### 5.4 `pixel_font.py`: fuente bitmap 3x5
+### 5.4 `text.py`: texto nítido
 
-La fuente por defecto de pygame se veía borrosa al escalar. Cada carácter es una matriz de 3x5 (`GLYPHS`). `render_text` pasa el texto a mayúsculas y pinta cada `#`. Caracteres sin glyph (tildes, por ejemplo) salen en blanco, por eso los textos del juego evitan tildes. `text_width` permite alinear a la derecha.
+El resto del juego se dibuja en baja resolución y se amplía (look pixel art), pero el texto así se leía mal. Por eso cada texto se encola en un `TextLayer` con coordenadas en «píxeles de arte» y se pinta con una fuente real (`pygame.font.SysFont`, negrita) **después** de escalar el canvas. Admite tildes, `¿?` y minúsculas. `text_width` mide en píxeles de arte, `wrap` parte líneas largas y `fit` recorta.
 
 ### 5.5 `menu.py`: selector de niveles
 
@@ -199,7 +199,7 @@ Ejecutar: `pytest -q`.
 ## 8. Recetas rápidas
 
 **Agregar un nivel**
-1. Crear `levels/level_04.json` (el número define el orden).
+1. Crear `levels/level_04.json` (el número define el orden). Con `"tutorial": true` el nivel se rotula «Tutorial N»; sin esa clave, «Nivel N»; cada tipo se cuenta aparte.
 2. Correr `pytest -q`: si el nivel no tiene solución, falla `test_bundled_levels_are_solvable`.
 3. Si a propósito se quiere un nivel imposible, habrá que excluirlo de ese test.
 
