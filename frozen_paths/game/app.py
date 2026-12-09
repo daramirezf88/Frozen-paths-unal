@@ -8,9 +8,10 @@ from frozen_paths.analysis import hamiltonian_path_feasible
 from frozen_paths.game.config import (
     FOOTER_HEIGHT, FPS, HUD_HEIGHT, MARGIN, MIN_PANEL_HEIGHT, MIN_WIDTH, PALETTE, SCALE, TILE,
 )
+from frozen_paths.game.audio import play_intro_chime
 from frozen_paths.game.menu import LevelMenu
 from frozen_paths.game.pixel_art import SpriteSheet
-from frozen_paths.game.text import TextLayer, fit, text_width, wrap
+from frozen_paths.game.pixel_font import TextLayer, fit, text_width, wrap
 from frozen_paths.graph import Cell
 from frozen_paths.level import level_labels, load_level
 from frozen_paths.logic import Question, QuestionGenerator
@@ -23,9 +24,7 @@ KEY_TO_DIR = {
     pygame.K_RIGHT: (0, 1),
 }
 
-CONTROLS = "Flechas Z:deshacer R:reset S:sol Esc:menu"
-PANEL_HINT = "V:VERDADERO F:FALSO Esc:cancelar"
-LINE_H = 7  # alto de una linea de texto en el panel (art pixels)
+LINE_H = 8
 
 
 class Game:
@@ -33,8 +32,9 @@ class Game:
         pygame.init()
         pygame.display.set_caption("Frozen Paths")
         self.sprites = SpriteSheet()
-        self.layer = TextLayer()  # textos nitidos, se pintan tras escalar
+        self.layer = TextLayer()
         self.clock = pygame.time.Clock()
+        self.started_at = pygame.time.get_ticks()
 
         # All levels are parsed up front: the menu needs their size and feasibility
         self.levels = []
@@ -51,11 +51,20 @@ class Game:
         self.menu = LevelMenu(self.levels, self.feasibility, self.best_scores, self.labels)
 
         if start_index is None:
-            self.open_menu()
+            play_intro_chime()
+            self.open_splash()
         else:
             self.load(start_index)
 
     # ---------- state ----------
+
+    def open_splash(self) -> None:
+        self.mode = "splash"
+        self._set_canvas(MIN_WIDTH, 144)
+        button_width = text_width("ENTER") + text_width("INICIAR") + 14
+        self.splash_button = pygame.Rect(
+            (MIN_WIDTH - button_width) // 2, self.canvas.get_height() - 19, button_width, 8
+        )
 
     def open_menu(self) -> None:
         self.mode = "menu"
@@ -70,8 +79,29 @@ class Game:
         self.solution: Solution | None = None
         self.solved = False  # solver already ran (solution may still be None)
         self.show_solution = False
+        self.tutorial_pages = self._tutorial_pages()
+        self.tutorial_page: int | None = 0 if self.tutorial_pages else None
         self._resize()
         self.reset()
+
+    def _tutorial_pages(self) -> list[tuple[str, str]]:
+        if not self.level.tutorial:
+            return []
+        stage = sum(level.tutorial for level in self.levels[: self.index + 1])
+        if stage == 1:
+            return [
+                ("BIENVENIDO", "EL OBJETIVO ES VISITAR CADA CASILLA UNA SOLA VEZ Y LOGRAR LA MAYOR PUNTUACIÓN."),
+                ("CASILLAS Y PUNTOS", "CADA CASILLA ES UN NODO. LAS LINEAS SON ARISTAS; SU NUMERO ES EL PESO Y LOS PUNTOS QUE GANAS AL CRUZARLAS."),
+                ("MUEVETE", "USA LAS FLECHAS PARA DESLIZARTE. PLANEA LA RUTA: NO PUEDES VOLVER A UNA CASILLA YA VISITADA."),
+                ("META", "RECORRE TODAS LAS CASILLAS. SI TE EQUIVOCAS DE RUTA, USA Z PARA DESHACER Y PROBAR OTRA VEZ."),
+            ]
+        if stage == 2:
+            return [
+                ("ICEBERGS", "LAS CASILLAS ? ESTAN BLOQUEADAS. LAS PIEZAS QUE SE TOCAN FORMAN UN MISMO ICEBERG."),
+                ("PREGUNTAS LÓGICAS", "LEE PRIMERO LA PREGUNTA. LOS SÍMBOLOS Y SU LECTURA TE AYUDAN A ENTENDERLA; RESPONDE V O F."),
+                ("SI FALLAS", "SI FALLAS, EL ICEBERG NO SE ROMPE Y NO AVANZAS. PUEDES INTENTAR OTRA PREGUNTA; AL ACERTAR, SE ABRE TODO EL GRUPO."),
+            ]
+        return []
 
     def reset(self) -> None:
         self.path: list[Cell] = [self.level.start]
@@ -86,7 +116,7 @@ class Game:
         board_h = self.level.rows * TILE
         width = max(board_w + 2 * MARGIN, MIN_WIDTH)
         height = HUD_HEIGHT + board_h + 2 * MARGIN + FOOTER_HEIGHT
-        if self.level.icebergs:
+        if self.level.icebergs or self.level.tutorial:
             height = max(height, MIN_PANEL_HEIGHT)
         self.board_origin = ((width - board_w) // 2, HUD_HEIGHT + MARGIN)
         self._set_canvas(width, height)
@@ -131,6 +161,8 @@ class Game:
         if self.won:
             previous = self.best_scores.get(self.index, -1)
             self.best_scores[self.index] = max(previous, self.score)
+            if self.index == len(self.levels) - 1:
+                self.mode = "ending"
 
     def answer_iceberg(self, key: int) -> None:
         """Responde la pregunta del iceberg con V (verdadero) o F (falso)."""
@@ -162,13 +194,41 @@ class Game:
 
     # ---------- input ----------
 
+    def handle_mouse(self, position: tuple[int, int]) -> None:
+        if self.mode != "splash":
+            return
+        point = (position[0] // SCALE, position[1] // SCALE)
+        if self.splash_button.collidepoint(point):
+            self.open_menu()
+
     def handle_key(self, key: int) -> bool:
         """Returns False when the game should quit."""
+        if self.mode == "splash":
+            if key in (pygame.K_RETURN, pygame.K_SPACE):
+                self.open_menu()
+            elif key == pygame.K_ESCAPE:
+                return False
+            return True
+
+        if self.mode == "ending":
+            if key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_ESCAPE):
+                self.open_menu()
+            return True
+
         if self.mode == "menu":
             action = self.menu.handle_key(key)
             if action == "play":
                 self.load(self.menu.selected)
             return action != "quit"
+
+        if self.tutorial_page is not None:
+            if key in (pygame.K_RETURN, pygame.K_SPACE):
+                self.tutorial_page += 1
+                if self.tutorial_page >= len(self.tutorial_pages):
+                    self.tutorial_page = None
+            elif key == pygame.K_ESCAPE:
+                self.tutorial_page = None
+            return True
 
         if self.pending is not None:  # mientras hay pregunta, solo V / F / Esc
             self.answer_iceberg(key)
@@ -210,14 +270,81 @@ class Game:
 
     def draw(self) -> None:
         self.layer.clear()
-        if self.mode == "menu":
-            self.menu.draw(self.canvas, self.sprites.skater, self.layer)
+        if self.mode == "splash":
+            self.draw_splash()
+        elif self.mode == "menu":
+            self.menu.draw(self.canvas, self.sprites.penguin, self.layer)
+        elif self.mode == "ending":
+            self.draw_ending()
         else:
             self.draw_game()
-        # Nearest-neighbour upscale = crisp pixels; el texto va encima, a resolucion completa
+            if self.tutorial_page is not None:
+                self.draw_tutorial()
         pygame.transform.scale(self.canvas, self.screen.get_size(), self.screen)
         self.layer.draw(self.screen)
         pygame.display.flip()
+
+    def draw_splash(self) -> None:
+        width, height = self.canvas.get_size()
+        self.canvas.fill(PALETTE["bg"])
+        elapsed = pygame.time.get_ticks() - self.started_at
+        border = "gold" if elapsed // 450 % 2 else "berg_dark"
+        pygame.draw.rect(self.canvas, PALETTE[border], (3, 3, width - 6, height - 6), 1)
+        pygame.draw.rect(self.canvas, PALETTE["hud"], (7, 7, width - 14, height - 14), 1)
+        for index in range(12):
+            x = 12 + (index * 37) % (width - 24)
+            y = 31 + (index * 19 + elapsed // (180 + index % 3 * 70)) % (height - 62)
+            self.canvas.set_at((x, y), PALETTE["ice_light"])
+        self.layer.add_centered("FROZEN PATHS", (width // 2, 15), PALETTE["text"])
+        self.layer.add_centered("DA GAMES PRESENTA", (width // 2, 25), PALETTE["gold"])
+
+        penguin = pygame.transform.scale(self.sprites.penguin, (32, 32))
+        penguin_y = 33 + (elapsed // 350 % 2)
+        self.canvas.blit(penguin, (width // 2 - 16, penguin_y))
+        self.layer.add_centered("BIENVENIDO A FROZEN PATHS", (width // 2, 73), PALETTE["ice_light"])
+        purpose = "RECORRE TODAS LAS CASILLAS UNA VEZ. PLANEA TU RUTA PARA LOGRAR LA MAYOR PUNTUACIÓN."
+        for line_num, line in enumerate(wrap(purpose, width - 24)):
+            self.layer.add_centered(line, (width // 2, 84 + line_num * LINE_H), PALETTE["muted"])
+
+        self.layer.control_hint(
+            self.canvas, "ENTER", "INICIAR", self.splash_button.x, self.splash_button.y
+        )
+
+    def draw_ending(self) -> None:
+        width, height = self.canvas.get_size()
+        self.canvas.fill(PALETTE["bg"])
+        pygame.draw.rect(self.canvas, PALETTE["gold"], (4, 4, width - 8, height - 8), 1)
+        penguin = pygame.transform.scale(self.sprites.penguin, (48, 48))
+        self.canvas.blit(penguin, (width // 2 - 24, 16))
+        self.layer.add_centered("ENHORABUENA", (width // 2, 72), PALETTE["gold"])
+        self.layer.add_centered("COMPLETASTE TODOS LOS NIVELES", (width // 2, 84), PALETTE["text"])
+        self.layer.add_centered("EL PINGUINO TE FELICITA", (width // 2, 96), PALETTE["ice_light"])
+        hint_width = text_width("ENTER") + text_width("VOLVER AL MENU") + 14
+        self.layer.control_hint(
+            self.canvas, "ENTER", "VOLVER AL MENU", (width - hint_width) // 2, height - 19
+        )
+
+    def draw_tutorial(self) -> None:
+        assert self.tutorial_page is not None
+        title, description = self.tutorial_pages[self.tutorial_page]
+        width, height = self.canvas.get_size()
+        panel = pygame.Rect(5, HUD_HEIGHT + 3, width - 10, height - HUD_HEIGHT - FOOTER_HEIGHT - 6)
+        pygame.draw.rect(self.canvas, PALETTE["hud"], panel)
+        pygame.draw.rect(self.canvas, PALETTE["gold"], panel, 1)
+        self.text(title, (panel.x + 7, panel.y + 6), "gold")
+
+        guide = pygame.transform.scale(self.sprites.penguin, (24, 24))
+        self.canvas.blit(guide, (panel.right - 32, panel.y + 5))
+        lines = wrap(description, panel.width - 48)
+        y = panel.y + 20
+        for line in lines:
+            self.text(line, (panel.x + 7, y))
+            y += LINE_H
+
+        page_label = f"{self.tutorial_page + 1}/{len(self.tutorial_pages)}"
+        self.text(page_label, (panel.x + 7, panel.bottom - 22), "muted")
+        self.layer.control_hint(self.canvas, "ENTER", "CONTINUAR", panel.x + 7, panel.bottom - 12)
+        self.layer.control_hint(self.canvas, "ESC", "SALTAR", panel.x + 100, panel.bottom - 12)
 
     def draw_game(self) -> None:
         self.canvas.fill(PALETTE["bg"])
@@ -285,7 +412,7 @@ class Game:
 
         title = f"{self.labels[self.index]}: {self.level.name}"
         self.text(title, (4, 4))
-        tag, color = ("Viable", "win") if self.feasible else ("Imposible", "lose")
+        tag, color = ("POSIBLE", "win") if self.feasible else ("IMPOSIBLE", "lose")
         self.text_right(tag, 4, color)
 
         stats = f"Puntos {self.score}  Celdas {len(self.path)}/{self.total_cells}"
@@ -299,36 +426,55 @@ class Game:
     def draw_footer(self) -> None:
         y = self.canvas.get_height() - FOOTER_HEIGHT + 1
         if self.won:
-            self.text("¡Pista completa! N: siguiente", (4, y), "win")
+            self.text("¡NIVEL COMPLETADO! N: SIGUIENTE", (4, y), "win")
         elif self.message is not None:
             msg, color = self.message
             self.text(fit(msg, self.canvas.get_width() - 8), (4, y), color)
         elif self.stuck:
-            self.text("Sin salida. Z deshacer / R reiniciar", (4, y), "lose")
+            self.text("SIN SALIDA: Z DESHACER / R REINICIAR", (4, y), "lose")
         else:
-            self.text(CONTROLS, (4, y), "muted")
+            self.text("RESPONDE EN EL PANEL" if self.pending else "CONTROLES", (4, y), "muted")
+        if self.pending is None:
+            x = 4
+            for key, label in (("FLECHAS", "MOVER"), ("Z", "DESHACER"), ("R", "REINICIO")):
+                x += self.layer.control_hint(
+                    self.canvas, key, label, x, self.canvas.get_height() - 21
+                ) + 2
+            x = 4
+            for key, label in (("S", "SOLUCION"), ("N/P", "NIVEL"), ("ESC", "MENU")):
+                x += self.layer.control_hint(
+                    self.canvas, key, label, x, self.canvas.get_height() - 10
+                ) + 2
 
     def draw_question(self) -> None:
-        """Panel centrado con la pregunta del iceberg."""
+        """Show the question first, then its symbolic and plain-language forms."""
         _, _, question = self.pending
         width, height = self.canvas.get_size()
-        max_width = width - 16  # ancho util del panel, en pixeles de arte
-        body = [(chunk, "text") for line in question.lines for chunk in wrap(line, max_width)]
-        body += [(chunk, "gold") for chunk in wrap(question.ask, max_width)]
+        max_width = width - 28
+        body = [(chunk, "gold") for chunk in wrap(question.ask, max_width)]
+        body += [("SÍMBOLOS", "muted")]
+        body += [(chunk, "text") for line in question.symbols for chunk in wrap(line, max_width)]
+        body += [("LECTURA", "muted")]
+        body += [(chunk, "text") for line in question.lines for chunk in wrap(line, max_width)]
+        body += [(chunk, "muted") for chunk in wrap("∧ Y   ∨ O   ¬ NO", max_width)]
+        body += [(chunk, "muted") for chunk in wrap("→ SI ENTONCES   ↔ SI Y SOLO SI", max_width)]
 
-        panel_h = 8 + LINE_H + len(body) * LINE_H + LINE_H + 4  # titulo + cuerpo + ayuda
+        panel_h = 8 + LINE_H + len(body) * LINE_H + 12
         free = height - HUD_HEIGHT - FOOTER_HEIGHT
-        panel = pygame.Rect(4, HUD_HEIGHT + max((free - panel_h) // 2, 1), width - 8, panel_h)
+        panel = pygame.Rect(6, HUD_HEIGHT + max((free - panel_h) // 2, 1), width - 12, panel_h)
         pygame.draw.rect(self.canvas, PALETTE["hud"], panel)
         pygame.draw.rect(self.canvas, PALETTE["berg_dark"], panel, 1)
 
         y = panel.y + 4
-        self.text(question.title, (panel.x + 4, y), "berg_mid")
-        y += LINE_H + 2
+        self.text("PREGUNTA DE " + question.kind.upper(), (panel.x + 6, y), "berg_mid")
+        y += LINE_H
         for chunk, color in body:
-            self.text(chunk, (panel.x + 4, y), color)
+            self.text(chunk, (panel.x + 6, y), color)
             y += LINE_H
-        self.text(PANEL_HINT, (panel.x + 4, y + 1), "muted")
+        y += 1
+        x = panel.x + 6
+        for key, action in (("V", "VERDAD"), ("F", "FALSO"), ("ESC", "CANCELA")):
+            x += self.layer.control_hint(self.canvas, key, action, x, y) + 3
 
     # ---------- loop ----------
 
@@ -340,6 +486,8 @@ class Game:
                     running = False
                 elif event.type == pygame.KEYDOWN:
                     running = self.handle_key(event.key)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    self.handle_mouse(event.pos)
             self.draw()
             self.clock.tick(FPS)
         pygame.quit()

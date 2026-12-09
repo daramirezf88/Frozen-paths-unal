@@ -9,8 +9,8 @@ verdad. Los modelos de pregunta vienen del Apendice A (Logica) del libro:
 * "equivalencia" Ej. A.4, A.5 y Ejercicios 1, 2, 3(k): son equivalentes p y q?
 * "tautologia"   Ejercicio 3: es la afirmacion verdadera para cualquier valor?
 
-El texto va en mayuscula y en espanol; el juego lo dibuja con una fuente real
-(game/text.py), asi que admite tildes y signos de interrogacion.
+El texto va en mayuscula y en espanol; el juego lo dibuja con una fuente bitmap
+(game/pixel_font.py) que incluye signos de interrogacion y conectores logicos.
 """
 
 from __future__ import annotations
@@ -265,6 +265,7 @@ class Question:
     kind: str
     title: str
     lines: list[str]  # enunciado
+    symbols: list[str]  # equivalent formula in propositional notation
     ask: str  # lo que se pregunta (se responde V o F)
     answer: bool  # calculada por el programa, nunca escrita a mano
     explanation: str  # pista corta para mostrar tras responder
@@ -293,18 +294,19 @@ class QuestionGenerator:
                 second = random_fact(rng)
             atoms = [Var("P", first.text), Var("Q", second.text)]
             env = {"P": first.value, "Q": second.value}
-            premise: list[str] = []
+            premise = [f"P: {first.text}", f"Q: {second.text}"]
         else:  # letras con valores asignados al azar
             n1, n2 = self._letters()
             env = {n1: rng.random() < 0.5, n2: rng.random() < 0.5}
             atoms = [Var(n1), Var(n2)]
             word = {True: "VERDADERA", False: "FALSA"}
-            premise = [f"SUPONGA QUE {n1} ES {word[env[n1]]} Y QUE {n2} ES {word[env[n2]]}."]
+            premise = [f"SUPONGA {n1}={word[env[n1]]} Y {n2}={word[env[n2]]}."]
         f = random_formula(rng, atoms)
         return Question(
             kind="valor",
             title="ICEBERG",
-            lines=premise + [to_text(f)],
+            lines=premise + [f"SE LEE: {to_text(f)}"],
+            symbols=[to_symbols(f)],
             ask="¿ES VERDADERA ESA AFIRMACIÓN?",
             answer=evaluate(f, env),
             explanation=explain_evaluation(f, env),
@@ -326,6 +328,7 @@ class QuestionGenerator:
             kind="equivalencia",
             title="ICEBERG",
             lines=[f"1: {to_text(p)}", f"2: {to_text(q)}"],
+            symbols=[f"1: {to_symbols(p)}", f"2: {to_symbols(q)}"],
             ask="¿SON EQUIVALENTES?",
             answer=diff is None,
             explanation=f"MISMA TABLA EN LAS {rows} FILAS" if diff is None else f"DIFIEREN CON {_row(diff)}",
@@ -347,6 +350,7 @@ class QuestionGenerator:
             kind="tautologia",
             title="ICEBERG",
             lines=[to_text(f)],
+            symbols=[to_symbols(f)],
             ask=f"¿ES VERDADERA PARA CUALQUIER VALOR DE {' Y '.join(names)}?",
             answer=counter is None,
             explanation=f"VERDADERA EN LAS {rows} FILAS" if counter is None else f"FALLA CON {_row(counter)}",

@@ -38,15 +38,21 @@ python docs/build_document.py    # regenera el documento Word
 
 | Tecla | Acción |
 |---|---|
+| Enter / Espacio (pantalla inicial) | Abrir el menú |
 | Flechas (menú) | Elegir nivel |
 | Enter / Espacio (menú) | Jugar el nivel |
 | Flechas | Mover al patinador |
-| V / F | Responder la pregunta de un iceberg (Esc la cancela) |
+| V / F | Responder la pregunta de lógica (Esc la cancela) |
 | Z / Backspace | Deshacer |
 | R | Reiniciar nivel |
 | S | Mostrar/ocultar solución óptima |
 | N / P | Nivel siguiente / anterior |
 | Esc | Volver al menú (en el menú: salir) |
+
+La pantalla inicial presenta Frozen Paths y DA Games con un breve sonido original.
+El pingüino guía al jugador con ventanas de tutorial en los dos primeros niveles y
+lo felicita al completar el último. Los controles principales también aparecen en
+la interfaz durante el juego.
 
 ## Modelo matemático (resumen)
 
@@ -67,9 +73,9 @@ frozen-paths/
 ├── environment.yml             # entorno conda
 ├── requirements.txt            # entorno pip (sin conda)
 ├── levels/                     # niveles en JSON
-│   ├── level_01.json           # Tutorial 1 ("tutorial": true)
-│   ├── level_02.json           # Tutorial 2: icebergs (?)
-│   └── level_03.json           # Nivel 1: 7x6 con rocas e icebergs
+│   ├── level_01.json           # Tutorial 1: movimiento, nodos y pesos
+│   ├── level_02.json           # Tutorial 2: icebergs y preguntas de lógica
+│   └── level_03.json           # Nivel 1: ruta del glaciar
 ├── frozen_paths/
 │   ├── graph.py                # WeightedGraph: G = (V, E, w)
 │   ├── level.py                # JSON -> Level (grilla, rocas, inicio, grafo)
@@ -80,8 +86,9 @@ frozen-paths/
 │       ├── app.py              # loop, reglas R1-R4, HUD, overlay de solución
 │       ├── menu.py             # selector de niveles con miniatura
 │       ├── config.py           # paleta, tamaño de tile, escala
-│       ├── pixel_art.py        # sprites procedurales (patinador, roca, hielo)
-│       └── text.py             # texto nítido con fuente real, dibujado tras escalar
+│       ├── audio.py            # sonido original de inicio, sintetizado localmente
+│       ├── pixel_art.py        # sprites procedurales (patinador, pingüino, roca, hielo)
+│       └── pixel_font.py       # fuente bitmap y etiquetas de controles
 ├── tests/                      # pytest: nivel, análisis, solver
 └── docs/
     ├── build_document.py       # genera el Word con python-docx

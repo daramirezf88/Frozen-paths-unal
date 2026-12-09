@@ -55,3 +55,12 @@ def test_questions_vary(kind):
 
 def test_same_seed_same_question():
     assert QuestionGenerator(7).next() == QuestionGenerator(7).next()
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_generated_questions_include_symbols_and_a_clear_prompt(kind):
+    question = QuestionGenerator(11).next(kind)
+
+    assert question.ask.startswith("¿")
+    assert question.symbols
+    assert question.lines
