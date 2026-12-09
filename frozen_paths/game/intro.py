@@ -1,22 +1,28 @@
-"""Black studio intro: the DA GAMES logo assembles from flying ice blocks."""
+"""Black studio intro: the DALIDI GAMES logo assembles from flying ice blocks.
+
+DALIDI joins the first syllables of the team: DAni, LIa and DIego.
+"""
 
 import math
 import random
 
 import pygame
 
-from frozen_paths.game.config import PALETTE
-from frozen_paths.game.pixel_font import GLYPHS, TextLayer
+from frozen_paths.game.config import PALETTE, SCALE
+from frozen_paths.game.pixel_font import DEFAULT_SIZE, GLYPHS, TextLayer, font_width
 
-BLOCK = 6            # art pixels per logo pixel (one pixel gap between blocks)
+BLOCK = 5            # art pixels per logo pixel (one pixel gap between blocks)
 ASSEMBLE_START = 0.3
 IMPACT = 1.25        # logo complete: flash + chord
 LETTERS_START = 1.65
 LETTER_STEP = 0.11
+STUDIO_LOGO = "DALIDI"
 STUDIO_WORD = "GAMES"
-TAGLINE_AT = LETTERS_START + len(STUDIO_WORD) * LETTER_STEP + 0.3
-FADE_START = 3.25
-END = 3.75
+TEAM = (("DA", "NI"), ("LI", "A"), ("DI", "EGO"))  # highlighted syllable + rest of each name
+TEAM_AT = LETTERS_START + len(STUDIO_WORD) * LETTER_STEP + 0.25
+TAGLINE_AT = TEAM_AT + 0.55
+FADE_START = 3.6
+END = 4.1
 
 
 def ease_out_back(t: float) -> float:
@@ -36,7 +42,7 @@ class StudioIntro:
         rng = random.Random(2026)
         logo_cells = []
         x_offset = 0
-        for letter in "DA":
+        for letter in STUDIO_LOGO:
             glyph = GLYPHS[letter]
             for y, row in enumerate(glyph):
                 for x, pixel in enumerate(row):
@@ -44,13 +50,13 @@ class StudioIntro:
                         logo_cells.append((x_offset + x, y))
             x_offset += len(glyph[0]) + 1
         logo_w = (x_offset - 1) * BLOCK
-        self.logo_rect = pygame.Rect((self.width - logo_w) // 2, self.height // 2 - 30, logo_w, 7 * BLOCK)
+        self.logo_rect = pygame.Rect((self.width - logo_w) // 2, self.height // 2 - 34, logo_w, 7 * BLOCK)
 
         self.blocks = []
         for gx, gy in logo_cells:
             target = (self.logo_rect.x + gx * BLOCK, self.logo_rect.y + gy * BLOCK)
             angle = rng.uniform(0, 2 * math.pi)
-            distance = rng.uniform(120, 190)
+            distance = rng.uniform(130, 200)
             origin = (target[0] + math.cos(angle) * distance, target[1] + math.sin(angle) * distance)
             delay = ASSEMBLE_START + rng.uniform(0, 0.45)
             self.blocks.append((target, origin, delay, gy))
@@ -118,10 +124,28 @@ class StudioIntro:
             half = int(26 * grow)
             pygame.draw.line(canvas, shade(PALETTE["gold_dark"]),
                              (self.width // 2 - half, word_y + 7), (self.width // 2 + half, word_y + 7))
+        if t > TEAM_AT:
+            # DAni · LIa · DIego: the syllables that form the studio name shine in gold
+            appear = min(1.0, (t - TEAM_AT) / 0.3) * fade
+            gold = lerp_color((0, 0, 0), PALETTE["gold"], appear)
+            muted = lerp_color((0, 0, 0), PALETTE["text"], appear)
+            dot = lerp_color((0, 0, 0), PALETTE["muted"], appear)
+            parts = []
+            for i, (syllable, rest) in enumerate(TEAM):
+                if i:
+                    parts.append(("  ·  ", dot))
+                parts.append((syllable, gold))
+                parts.append((rest, muted))
+            art = DEFAULT_SIZE / SCALE  # font pixels -> art pixels
+            line = "".join(text for text, _ in parts)
+            x = self.width / 2 - font_width(line) * art / 2
+            for text, color in parts:
+                layer.add(text, (x, word_y + 13), color)
+                x += (font_width(text) + 1) * art
         if t > TAGLINE_AT:
             appear = min(1.0, (t - TAGLINE_AT) / 0.3)
             color = lerp_color((0, 0, 0), PALETTE["muted"], appear * fade)
-            layer.add_centered("PRESENTA", (self.width / 2, word_y + 14), color)
+            layer.add_centered("PRESENTAN", (self.width / 2, word_y + 24), color)
 
         if IMPACT <= t < IMPACT + 0.25:
             flash = pygame.Surface(canvas.get_size())

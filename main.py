@@ -1,6 +1,6 @@
 """Entry point: python main.py [--level N] [--skip-intro]
 
-Without options it plays the DA GAMES intro, then the title screen; START opens the first tutorial.
+Without options it plays the DALIDI GAMES intro, then the title screen; START opens the first tutorial.
 """
 
 import argparse

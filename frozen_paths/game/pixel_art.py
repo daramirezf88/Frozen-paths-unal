@@ -5,24 +5,65 @@ import pygame
 from frozen_paths.game.config import PALETTE, TILE
 
 # Character map: one letter per pixel, '.' is transparent
-SKATER = [
-    "................",
-    ".....OOOOO......",
-    "....OHHHHHO.....",
-    "...OHHHHHHHO....",
-    "....OSSSSSO.....",
-    "....OSOSOSO.....",
-    "....OSSSSSO.....",
-    ".....OJJJO......",
-    "...OOJJJJJOO....",
-    "..OSOJJJJJOSO...",
-    "...OOJJJJJOO....",
-    ".....OPPPO......",
-    ".....OPOPO......",
-    ".....OPOPO......",
-    "....OOO.OOO.....",
-    "...BBBB.BBBB....",
+# Board skater (16x16) and title-screen skater (32x32), drawn in the penguin's style.
+# Only the left half is written; it is mirrored.
+SKATER_HALF = [
+    "......OW",
+    "....OOrR",
+    "...ORRRR",
+    "..OWWWWW",
+    "..OKKSSS",
+    "..OKSESS",
+    "..OSSESS",
+    "...OPSSM",
+    "...OYYYY",
+    "..OTTTTt",
+    ".OTOTTTt",
+    ".OSOTTTt",
+    "...ONNNN",
+    "...ONNO.",
+    "...OBbO.",
+    "..OGGGGO",
 ]
+
+SKATER_BIG_HALF = [
+    "................",
+    "..............OO",
+    ".............OWW",
+    ".............OWw",
+    "..........OOOOww",
+    "........OOrRRRRR",
+    ".......ORRRRRRRR",
+    "......ORRRRRRRRR",
+    ".....ORRRRRRRRRR",
+    ".....ORRRRRRRRRR",
+    "....OWWWWWWWWWWW",
+    "....OwwwwwwwwwWW",
+    "....OKKKKKSSSSSS",
+    "...OKKKSSSSSSSSS",
+    "...OKKSSSSEESSSS",
+    "...OKSSSSSEHSSSS",
+    "...OKSSSSSEESSSS",
+    "...OKSSSPPSSSSSS",
+    "....OSSSSSSSSSSM",
+    ".....OssSSSSSSSS",
+    "......OOssssssss",
+    "......OYYYYYYYYY",
+    ".....OYyyYYYYYYY",
+    "....OTTTTTTTTTTT",
+    "...OTTOtTTTTTTTt",
+    "..OTTOOtTTTTTTTt",
+    "..OSSO.OTTTTTTTt",
+    "...OO..ONNNNNNNN",
+    ".......ONNNNNO..",
+    ".......OBBBBbO..",
+    ".......OBBBBbO..",
+    "......OGGGGGGGO.",
+]
+
+# Scarf end hanging on the right of the big skater (x, y, key)
+SCARF_TAIL = [(21, 22, "O"), (21, 23, "Y"), (22, 23, "O"), (21, 24, "Y"), (22, 24, "O"), (21, 25, "y"),
+              (22, 25, "O"), (21, 26, "O")]
 
 ROCK = [
     "................",
@@ -105,11 +146,6 @@ EYE_HAPPY = [(7, 14), (8, 13), (9, 12), (10, 13), (11, 14)]   # ^ ^
 
 COLOR_KEYS = {
     "O": "outline",
-    "H": "hat",
-    "S": "skin",
-    "J": "jacket",
-    "P": "pants",
-    "B": "blade",
     "L": "rock_light",
     "R": "rock",
     "D": "rock_dark",
@@ -117,6 +153,13 @@ COLOR_KEYS = {
     "M": "berg_mid",
     "N": "berg_dark",
     "G": "gold",
+}
+
+SKATER_KEYS = {
+    "O": "p_outline", "R": "hat", "r": "s_hat_dark", "W": "p_white", "w": "bubble_shade", "K": "s_hair",
+    "S": "s_skin", "s": "s_skin_dark", "E": "p_eye", "H": "p_white", "P": "s_blush", "M": "s_mouth",
+    "Y": "gold", "y": "gold_dark", "T": "s_jacket", "t": "s_jacket_dark", "N": "s_pants",
+    "B": "s_boot", "b": "s_boot_dark", "G": "s_blade",
 }
 
 PENGUIN_KEYS = {
@@ -137,14 +180,40 @@ def sprite_from_map(rows: list[str]) -> pygame.Surface:
     return surface
 
 
-def penguin_frame(eyes: str = "open") -> pygame.Surface:
-    """32x32 guide penguin. `eyes` is 'open', 'closed' or 'happy'."""
-    surface = pygame.Surface((32, 32), pygame.SRCALPHA)
-    for y, half in enumerate(PENGUIN_HALF):
-        row = half + half[::-1]
+def mirrored_sprite(half: list[str], size: int, keys: dict[str, str]) -> pygame.Surface:
+    surface = pygame.Surface((size, size), pygame.SRCALPHA)
+    for y, line in enumerate(half):
+        assert len(line) == size // 2, f"sprite row {y} has {len(line)} px"
+        row = line + line[::-1]
         for x, ch in enumerate(row):
             if ch != ".":
-                surface.set_at((x, y), PALETTE[PENGUIN_KEYS[ch]])
+                surface.set_at((x, y), PALETTE[keys[ch]])
+    return surface
+
+
+def skater_big() -> pygame.Surface:
+    surface = mirrored_sprite(SKATER_BIG_HALF, 32, SKATER_KEYS)
+    for x, y, ch in SCARF_TAIL:
+        surface.set_at((x, y), PALETTE[SKATER_KEYS[ch]])
+    return surface
+
+
+def water_tile(phase: int) -> pygame.Surface:
+    """Deep water; `phase` shifts the little waves for a slow animation."""
+    tile = pygame.Surface((TILE, TILE))
+    tile.fill(PALETTE["water"])
+    pygame.draw.line(tile, PALETTE["water_dark"], (0, TILE - 1), (TILE - 1, TILE - 1))
+    for wx, wy in ((2, 4), (9, 10)):
+        x = (wx + phase * 2) % (TILE - 4)
+        tile.set_at((x, wy), PALETTE["water_light"])
+        tile.set_at((x + 1, wy - 1), PALETTE["water_light"])
+        tile.set_at((x + 2, wy), PALETTE["water_light"])
+    return tile
+
+
+def penguin_frame(eyes: str = "open") -> pygame.Surface:
+    """32x32 guide penguin. `eyes` is 'open', 'closed' or 'happy'."""
+    surface = mirrored_sprite(PENGUIN_HALF, 32, PENGUIN_KEYS)
     # Shine on the head gives it volume (left side only)
     for x, y in ((8, 4), (7, 5), (6, 6), (6, 7)):
         surface.set_at((x, y), PALETTE["p_blue"])
@@ -201,7 +270,9 @@ class SpriteSheet:
         self.ice = ice_tile(visited=False)
         self.ice_visited = ice_tile(visited=True)
         self.rock = sprite_from_map(ROCK)
-        self.skater = sprite_from_map(SKATER)
+        self.skater = mirrored_sprite(SKATER_HALF, TILE, SKATER_KEYS)
+        self.skater_big = skater_big()
+        self.water = [water_tile(phase) for phase in range(4)]
         self.iceberg = iceberg_sprite(flip=False)
         # variante espejada para que un grupo de icebergs no se vea repetido
         self.iceberg_flip = iceberg_sprite(flip=True)

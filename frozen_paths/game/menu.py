@@ -98,7 +98,9 @@ class LevelMenu:
         for r in range(level.rows):
             for c in range(level.cols):
                 cell = (r, c)
-                if cell in level.blocked:
+                if cell in level.water:
+                    color = PALETTE["water"]
+                elif cell in level.blocked:
                     color = PALETTE["rock"]
                 elif cell == level.start:
                     color = PALETTE["start"]

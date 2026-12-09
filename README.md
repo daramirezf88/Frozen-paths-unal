@@ -28,7 +28,7 @@ pip install -r requirements.txt
 ## Ejecutar
 
 ```bash
-python main.py                   # intro de DA GAMES, título y START -> Tutorial 1
+python main.py                   # intro de DALIDI GAMES, título y START -> Tutorial 1
 python main.py --skip-intro      # empieza en la pantalla de título
 python main.py --level 3         # entra directo al nivel 3
 pytest -q                        # tests del modelo y del solver
@@ -48,16 +48,19 @@ python docs/build_document.py    # regenera el documento Word
 | Flechas + Enter (menú) | Elegir y jugar un nivel |
 | Z / Backspace | Deshacer |
 | R | Reiniciar nivel |
-| S | Mostrar/ocultar solución óptima |
+| S | Mostrar/ocultar una ruta de puntaje máximo |
 | N / P | Nivel siguiente / anterior |
 | Esc | Volver al menú (en el menú: salir) |
 
-Al abrir el juego aparece el intro animado de DA Games (fondo negro, logo de bloques
-de hielo y sonido chiptune original), luego la pantalla de título con un solo botón
-START que lleva directo al primer tutorial. El pingüino guía (inspirado en Piplup)
+Al abrir el juego aparece el intro animado de DALIDI GAMES (DAni, LIa y DIego: fondo negro,
+logo de bloques de hielo y sonido chiptune original), luego la pantalla de título con un solo botón
+START que lleva directo al primer tutorial. El pingüino guía (inspirado en Piplup) y el
+patinador comparten estilo (contorno oscuro, dos tonos por color, ojos grandes). El pingüino
 explica cada paso con globos de diálogo que salen de él, hace las preguntas de los
 icebergs y avisa si aciertas o fallas. Al completar un nivel aparece un popup con
-estrellas (1 a 3 según tu puntaje frente al óptimo). Todo el texto usa una fuente
+estrellas (1 a 3 según tu puntaje frente al máximo posible). Un nivel suele tener
+**varias** rutas con el puntaje máximo: con S se muestra una de ellas, y cualquier ruta
+que iguale ese puntaje cuenta como perfecta. Todo el texto usa una fuente
 arcade propia de 5x7 y las teclas en pantalla también se pueden pulsar con el ratón.
 Los sonidos y gráficos se generan por código: no hay archivos de imagen ni de audio.
 
@@ -82,7 +85,9 @@ frozen-paths/
 ├── levels/                     # niveles en JSON
 │   ├── level_01.json           # Tutorial 1: movimiento, nodos y pesos
 │   ├── level_02.json           # Tutorial 2: icebergs y preguntas de lógica
-│   └── level_03.json           # Nivel 1: ruta del glaciar
+│   ├── level_03.json           # Nivel 1: ruta del glaciar
+│   ├── level_04.json           # Nivel 2: el puente de hielo (dos islas)
+│   └── level_05.json           # Nivel 3: escalera del glaciar
 ├── frozen_paths/
 │   ├── graph.py                # WeightedGraph: G = (V, E, w)
 │   ├── level.py                # JSON -> Level (grilla, rocas, inicio, grafo)
@@ -91,7 +96,7 @@ frozen-paths/
 │   ├── logic.py                # fórmulas, tablas de verdad y generador de preguntas
 │   └── game/
 │       ├── app.py              # loop, reglas R1-R4, HUD, pingüino guía, popups
-│       ├── intro.py            # intro animado del estudio DA GAMES
+│       ├── intro.py            # intro animado del estudio DALIDI GAMES
 │       ├── menu.py             # selector de niveles con miniatura
 │       ├── ui.py               # teclas, botones, paneles y globos de diálogo
 │       ├── config.py           # paleta, tamaño de tile, escala, medidas
@@ -118,7 +123,9 @@ frozen-paths/
 }
 ```
 
-`.` hielo, `#` roca, `S` inicio, `?` **iceberg**. `weights` sobrescribe el peso de aristas existentes.
+`.` hielo, `#` roca, `~` agua, `S` inicio, `?` **iceberg**. La roca y el agua no son vértices; el agua
+se dibuja como lago y sirve para dar formas no rectangulares (islas, escaleras, puentes). `weights`
+sobrescribe el peso de aristas existentes.
 
 ## Icebergs lógicos (`?`)
 
@@ -169,7 +176,7 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 - [ ] Animación del solver explorando rutas (hook `on_step` ya disponible)
 - [ ] Poda adicional: descartar si las celdas no visitadas quedan desconectadas
 - [ ] Pantalla final: ruta del jugador vs ruta óptima lado a lado
-- [ ] Más niveles con dificultad creciente (incluir uno *Imposible* por paridad)
+- [ ] Más niveles con dificultad creciente (ya hay 3 niveles además de los tutoriales; falta uno *Imposible* por paridad)
 - [ ] Movimientos especiales (saltos/piruetas) como aristas extra con peso propio
 - [x] Sonidos y animación de deslizamiento
 - [ ] Migrar a pygbag (loop `async`) y desplegar en GitHub Pages

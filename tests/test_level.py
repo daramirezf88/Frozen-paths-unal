@@ -44,6 +44,13 @@ def test_shipped_levels_have_two_tutorials_and_pass_feasibility_checks():
     levels_dir = Path(__file__).resolve().parents[1] / "levels"
     levels = [load_level(path) for path in list_levels(levels_dir)]
 
-    assert len(levels) == 3
-    assert [level.tutorial for level in levels] == [True, True, False]
+    assert len(levels) == 5
+    assert [level.tutorial for level in levels] == [True, True, False, False, False]
     assert all(hamiltonian_path_feasible(level.graph, level.start)[0] for level in levels)
+
+
+def test_water_blocks_cells_like_rock_but_is_remembered_for_drawing():
+    level = parse_level({"grid": ["S.~", "#.."]})
+    assert level.water == {(0, 2)}
+    assert level.blocked == {(0, 2), (1, 0)}
+    assert (0, 2) not in level.graph.vertices

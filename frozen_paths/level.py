@@ -1,6 +1,6 @@
 """Level loading: JSON grid -> WeightedGraph.
 
-Grid symbols:  '.' ice   '#' rock (blocked)   'S' start (ice)
+Grid symbols:  '.' ice   '#' rock (blocked)   '~' water (blocked, shapes the board)   'S' start (ice)
                '?' iceberg piece (ice blocked until a logic question is answered;
                adjacent '?' cells form ONE iceberg)
 """
@@ -13,6 +13,7 @@ from frozen_paths.graph import Cell, WeightedGraph
 
 ICE = "."
 ROCK = "#"
+WATER = "~"  # agua: como la roca no es vertice, pero se dibuja distinto para dar forma al tablero
 START = "S"
 ICEBERG = "?"  # pedazo de iceberg: bloquea la celda hasta responder una pregunta
 
@@ -32,6 +33,7 @@ class Level:
     icebergs: list[frozenset[Cell]] = field(default_factory=list)
     iceberg_of: dict[Cell, frozenset[Cell]] = field(default_factory=dict)
     tutorial: bool = False  # niveles de practica: se numeran aparte (Tutorial 1, 2...)
+    water: set[Cell] = field(default_factory=set)  # subconjunto de `blocked` que se dibuja como agua
 
 
 def _group_icebergs(cells: set[Cell]) -> list[frozenset[Cell]]:
@@ -60,6 +62,7 @@ def parse_level(data: dict) -> Level:
 
     graph = WeightedGraph()
     blocked: set[Cell] = set()
+    water: set[Cell] = set()
     berg_cells: set[Cell] = set()
     start = None
 
@@ -67,8 +70,10 @@ def parse_level(data: dict) -> Level:
         if len(line) != cols:
             raise ValueError(f"Row {r} has length {len(line)}, expected {cols}")
         for c, symbol in enumerate(line):
-            if symbol == ROCK:
+            if symbol in (ROCK, WATER):
                 blocked.add((r, c))
+                if symbol == WATER:
+                    water.add((r, c))
                 continue
             if symbol == START:
                 start = (r, c)
@@ -96,7 +101,7 @@ def parse_level(data: dict) -> Level:
     icebergs = _group_icebergs(berg_cells)
     iceberg_of = {cell: group for group in icebergs for cell in group}
     return Level(data.get("name", "Unnamed"), rows, cols, start, blocked, graph, icebergs, iceberg_of,
-                 bool(data.get("tutorial", False)))
+                 bool(data.get("tutorial", False)), water)
 
 
 def load_level(path: str | Path) -> Level:

@@ -31,7 +31,7 @@ Esta separación es importante para la rúbrica: *"si se quita el modelo matemá
 1. `python main.py` ejecuta `main()`.
 2. `list_levels("levels")` devuelve los `level_*.json` ordenados.
 3. `Game(...)` inicializa pygame, construye los sprites y **carga todos los niveles** (`load_level`) calculando su viabilidad (`hamiltonian_path_feasible`).
-4. Si no se pasó `--level`, reproduce el intro de DA GAMES (`mode = "intro"`, se salta con cualquier tecla o clic), luego la pantalla de título (`mode = "splash"`) con un solo botón START que abre directamente el Tutorial 1. Con `--skip-intro` empieza en el título; con `--level N` entra directo al nivel.
+4. Si no se pasó `--level`, reproduce el intro de DALIDI GAMES (DAni, LIa, DIego) (`mode = "intro"`, se salta con cualquier tecla o clic), luego la pantalla de título (`mode = "splash"`) con un solo botón START que abre directamente el Tutorial 1. Con `--skip-intro` empieza en el título; con `--level N` entra directo al nivel.
 5. `Game.run()` es el loop principal (30 FPS):
    - lee eventos de teclado y los manda a `handle_key`;
    - llama `draw()`;
@@ -76,7 +76,7 @@ Formato del nivel:
 
 `parse_level(data)` hace, en orden:
 
-1. Recorre la grilla. `#` va a `blocked` (`B`); cualquier otra celda es vértice (`V = T \ B`). `S` marca el inicio `s`.
+1. Recorre la grilla. `#` (roca) y `~` (agua) van a `blocked` (`B`); el agua además se guarda en `level.water` solo para dibujarla. Cualquier otra celda es vértice (`V = T \ B`). `S` marca el inicio `s`.
 2. Para cada vértice, mira los 4 vecinos (`DIRECTIONS`). Si el vecino también es vértice, crea la arista con `default_weight`. Esto implementa literalmente `E = {{u, v} : |u₁ − v₁| + |u₂ − v₂| = 1}`.
 3. Sobrescribe los pesos listados en `weights`. Si alguien define un peso sobre una arista que no existe (por ejemplo atravesando una roca), lanza `ValueError`: el nivel estaría mal formado.
 
@@ -132,6 +132,8 @@ Todo se dibuja en un `Surface` pequeño llamado `canvas` (unos 254x164) y al fin
 ### 5.3 `pixel_art.py`: sprites sin archivos de imagen
 
 - `SKATER`, `ICEBERG` y `ROCK` son listas de 16 strings de 16 caracteres. Cada letra es un color (`COLOR_KEYS`), `.` es transparente.
+- El patinador tiene dos tamaños con el mismo estilo que el pingüino: 16x16 en el tablero (`SKATER_HALF`) y 32x32 en el título y el final (`SKATER_BIG_HALF`, con la cola de la bufanda en `SCARF_TAIL`). En esas pantallas ambos personajes se dibujan a la misma escala (2x).
+- `water_tile` dibuja el agua con olas en 4 fases (animación lenta); `draw_water` añade espuma donde el agua toca el hielo.
 - El pingüino guía (estilo Piplup: cabeza grande azul oscuro, mancha blanca, ojos grandes, pico amarillo y capa) mide 32x32. Solo se escribe la mitad izquierda (`PENGUIN_HALF`) y `penguin_frame` la refleja; tiene tres expresiones: ojos abiertos, parpadeo y feliz (`^ ^`).
 - `iceberg_sprite` añade un `?` azul al iceberg para que se lea como "pregunta pendiente".
 - `sprite_from_map` convierte ese mapa en un `Surface` píxel por píxel.
@@ -147,7 +149,7 @@ Fuente arcade propia de 5x7 (mayúsculas, ancho proporcional) con tildes, Ñ, ¿
 ### 5.4b `ui.py`, `intro.py` y `audio.py`
 
 - `ui.py`: widgets en pixel art. `keycap` dibuja una tecla con cara clara y borde inferior; `control_hint`/`hint_row` la combinan con su acción; `panel`, `button` (START) y `bubble` (globo de diálogo con colita hacia el pingüino).
-- `intro.py`: `StudioIntro` arma el logo DA con bloques de hielo que vuelan a su sitio, destello, letras de GAMES una a una y fundido a negro (unos 3,7 s).
+- `intro.py`: `StudioIntro` arma el logo DALIDI (DAni, LIa, DIego) con bloques de hielo que vuelan a su sitio, destello, letras de GAMES una a una, los tres nombres con su sílaba en dorado y fundido a negro (unos 4 s).
 - `audio.py`: sonidos chiptune sintetizados al vuelo (sin archivos): `play_intro` sincronizado con la animación y `play(nombre)` para mover, deshacer, pregunta, acierto, fallo, sin salida y victoria. Si no hay dispositivo de audio, solo avisa con un warning.
 
 ### 5.5 `menu.py`: selector de niveles
@@ -166,7 +168,7 @@ El pingüino vive en la columna derecha y **habla con globos** que salen de él 
 
 La pregunta del iceberg se muestra sin redundancia: datos previos (`question.context`), fórmula en símbolos (grande), cómo se lee (`question.lines`) y la pregunta (`question.ask`). La leyenda de símbolos se explica una sola vez en el Tutorial 2.
 
-Al ganar aparece un **popup centrado** (`draw_win_popup`) con estrellas, puntos vs. óptimo y teclas SIGUIENTE/REPETIR; el resto de la pantalla se oscurece. El óptimo se calcula en un hilo en segundo plano al cargar cada nivel (`_start_solver`), así el popup no congela el juego.
+Al ganar aparece un **popup centrado** (`draw_win_popup`) con estrellas, puntos vs. puntaje máximo y teclas SIGUIENTE/REPETIR; el resto de la pantalla se oscurece. El óptimo se calcula en un hilo en segundo plano al cargar cada nivel (`_start_solver`), así el popup no congela el juego.
 
 Las teclas dibujadas en pantalla (`add_hints`) también se pueden pulsar con el ratón (`click_targets`).
 
@@ -216,7 +218,7 @@ Ejecutar: `pytest -q`.
 ## 8. Recetas rápidas
 
 **Agregar un nivel**
-1. Crear `levels/level_04.json` (el número define el orden). Con `"tutorial": true` el nivel se rotula «Tutorial N»; sin esa clave, «Nivel N»; cada tipo se cuenta aparte.
+1. Crear `levels/level_06.json` (el número define el orden). Con `"tutorial": true` el nivel se rotula «Tutorial N»; sin esa clave, «Nivel N»; cada tipo se cuenta aparte.
 2. Correr `pytest -q`: si el nivel no tiene solución, falla `test_bundled_levels_are_solvable`.
 3. Si a propósito se quiere un nivel imposible, habrá que excluirlo de ese test.
 
@@ -234,3 +236,7 @@ Ejecutar: `pytest -q`.
 - *¿Por qué termina el backtracking?* Cada llamada agrega un vértice no visitado; la profundidad está acotada por `|V|` y cada nodo tiene a lo sumo 4 hijos.
 - *¿"Viable" garantiza solución?* No, es condición necesaria. La garantía la da el solver.
 - *¿Qué pasa si el grafo no es bipartito?* `bipartition` devuelve `None` y la verificación de paridad no se aplica.
+
+## Nota: ¿hay una sola solución?
+
+No. El juego nunca afirma que la solución sea única: S muestra **una** ruta de puntaje máximo y el popup compara solo el puntaje. Contando con el mismo backtracking (sin podar los empates), los niveles tienen muchas rutas óptimas: Tutorial 1 tiene 125, Tutorial 2 tiene 5223, Nivel 1 tiene 13846, Nivel 2 tiene 15 y Nivel 3 tiene 12 (estos dos son más exigentes). Por eso cualquier ruta del jugador que iguale el máximo recibe 3 estrellas.

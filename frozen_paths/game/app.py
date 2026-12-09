@@ -47,7 +47,8 @@ TUTORIALS = {
         ("PUNTOS", "Cada casilla es un nodo y cada paso es una arista. Las placas doradas son pesos: dan más puntos.",
          "weights"),
         ("MOVERTE", "Usa las flechas. No puedes volver a una casilla ya visitada (se pone oscura).", "skater"),
-        ("SI TE ATASCAS", "Z deshace el último paso y R reinicia. S muestra la ruta óptima.", None),
+        ("SI TE ATASCAS", "Z deshace el último paso y R reinicia. S muestra una ruta con el máximo puntaje "
+                          "(suele haber varias).", None),
     ],
     2: [
         ("ICEBERGS", "Los icebergs ? bloquean el paso. Choca contra uno y te haré una pregunta de lógica.",
@@ -530,17 +531,18 @@ class Game:
             for y in range(ground, height, TILE):
                 self.canvas.blit(self.sprites.ice, (x, y))
         pygame.draw.line(self.canvas, PALETTE["berg_light"], (0, ground), (width, ground))
-        self.canvas.blit(self.sprites.iceberg, (width - 40, ground - 12))
-        self.canvas.blit(self.sprites.rock, (12, ground - 10))
+        self.canvas.blit(self.sprites.iceberg, (width - 22, ground - 12))
+        self.canvas.blit(self.sprites.rock, (4, ground - 10))
 
+        # Both characters are 32x32 sprites drawn in the same style and shown at the same 2x scale
         bob = int(self.now() * 2) % 2
         penguin = pygame.transform.scale(self.penguin_sprite("open"), (64, 64))
-        self.canvas.blit(penguin, (22, ground - 60 + bob))
-        skater_x = width - 78 + math.sin(self.now() * 1.3) * 14
-        skater = pygame.transform.scale(self.sprites.skater, (32, 32))
-        if math.cos(self.now() * 1.3) < 0:
+        self.canvas.blit(penguin, (18, ground - 62 + bob))
+        glide = math.sin(self.now() * 1.2) * 10
+        skater = pygame.transform.scale(self.sprites.skater_big, (64, 64))
+        if math.cos(self.now() * 1.2) < 0:
             skater = pygame.transform.flip(skater, True, False)
-        self.canvas.blit(skater, (int(skater_x), ground - 30))
+        self.canvas.blit(skater, (int(width - 86 + glide), ground - 63))
 
         cx = width / 2
         self.layer.add_centered("FROZEN", (cx, 30), PALETTE["ice_light"], 10, PALETTE["berg_dark"], PALETTE["p_outline"])
@@ -552,7 +554,7 @@ class Game:
             self.layer.add_centered("→", (self.splash_button.x - 8, self.splash_button.centery - 1), PALETTE["gold"], 3)
             self.layer.add_centered("←", (self.splash_button.right + 8, self.splash_button.centery - 1),
                                     PALETTE["gold"], 3)
-        self.layer.add_centered("© 2026 DA GAMES", (cx, height - 8), PALETTE["ink_blue"])
+        self.layer.add_centered("© 2026 DALIDI GAMES (DANI, LIA Y DIEGO)", (cx, height - 8), PALETTE["ink_blue"])
 
     def draw_ending(self) -> None:
         width, height = self.canvas.get_size()
@@ -565,7 +567,9 @@ class Game:
 
         bob = int(self.now() * 3) % 2
         penguin = pygame.transform.scale(self.sprites.penguin_happy, (64, 64))
-        self.canvas.blit(penguin, (width // 2 - 32, 8 + bob))
+        skater = pygame.transform.scale(self.sprites.skater_big, (64, 64))
+        self.canvas.blit(penguin, (width // 2 - 66, 8 + bob))
+        self.canvas.blit(skater, (width // 2 + 2, 8 + (1 - bob)))
         cx = width / 2
         self.layer.add_centered("¡ENHORABUENA!", (cx, 82), PALETTE["gold"], 6, PALETTE["gold_dark"], PALETTE["outline"])
         self.layer.add_centered("COMPLETASTE TODOS LOS NIVELES", (cx, 96), PALETTE["text"])
@@ -619,7 +623,9 @@ class Game:
             for c in range(self.level.cols):
                 cell = (r, c)
                 pos = self.cell_pos(cell)
-                if cell in self.level.blocked:
+                if cell in self.level.water:
+                    self.draw_water(cell, pos)
+                elif cell in self.level.blocked:
                     self.canvas.blit(self.sprites.ice, pos)
                     self.canvas.blit(self.sprites.rock, pos)
                 elif cell in visited:
@@ -634,6 +640,20 @@ class Game:
         x, y = self.cell_pos(self.level.start)
         pygame.draw.line(self.canvas, PALETTE["outline"], (x + 2, y + 1), (x + 2, y + 6))
         pygame.draw.rect(self.canvas, PALETTE["start"], (x + 3, y + 1, 3, 2))
+
+    def draw_water(self, cell: Cell, pos: tuple[int, int]) -> None:
+        """Water tile with foam where it touches ice, so the board takes the shape of the ice."""
+        r, c = cell
+        phase = (int(self.now() * 2) + r + c) % len(self.sprites.water)
+        self.canvas.blit(self.sprites.water[phase], pos)
+        x, y = pos
+        sides = (((-1, 0), (x, y, x + TILE - 1, y)), ((1, 0), (x, y + TILE - 1, x + TILE - 1, y + TILE - 1)),
+                 ((0, -1), (x, y, x, y + TILE - 1)), ((0, 1), (x + TILE - 1, y, x + TILE - 1, y + TILE - 1)))
+        for (dr, dc), (x1, y1, x2, y2) in sides:
+            nb = (r + dr, c + dc)
+            inside = 0 <= nb[0] < self.level.rows and 0 <= nb[1] < self.level.cols
+            if inside and nb not in self.level.water:
+                pygame.draw.line(self.canvas, PALETTE["foam"], (x1, y1), (x2, y2))
 
     def draw_weights(self) -> None:
         """Gold plate on edges heavier than 1, placed on the shared tile border."""
@@ -853,13 +873,13 @@ class Game:
                                     PALETTE["gold_dark"] if shown else None)
 
         if optimum is None:
-            result, verdict, tone = f"PUNTOS {self.score}", "CALCULANDO LA RUTA ÓPTIMA...", "muted"
+            result, verdict, tone = f"PUNTOS {self.score}", "CALCULANDO EL MÁXIMO...", "muted"
         else:
             result = f"PUNTOS {self.score} DE {optimum}"
             if self.score >= optimum:
-                verdict, tone = "¡RUTA ÓPTIMA!", "win"
+                verdict, tone = "¡PUNTAJE MÁXIMO!", "win"
             else:
-                verdict, tone = "HAY UNA RUTA CON MÁS PUNTOS", "muted"
+                verdict, tone = "SE PUEDEN LOGRAR MÁS PUNTOS", "muted"
         self.layer.add_centered(result, (cx, box.y + 36), PALETTE["text"])
         self.layer.add_centered(verdict, (cx, box.y + 43), PALETTE[tone])
 

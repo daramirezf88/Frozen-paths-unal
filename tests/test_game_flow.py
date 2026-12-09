@@ -79,7 +79,7 @@ def test_correct_iceberg_answer_breaks_the_group_and_advances(game):
 
 
 def test_final_level_completion_displays_congratulations_and_returns_to_menu(game):
-    game.load(2)
+    game.load(len(game.levels) - 1)
     vertices = list(game.level.graph.vertices)
     target = next(
         cell for cell in vertices
