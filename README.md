@@ -28,8 +28,9 @@ pip install -r requirements.txt
 ## Ejecutar
 
 ```bash
-python main.py                   # abre el menú de niveles
-python main.py --level 3         # salta el menú
+python main.py                   # intro de DA GAMES, título y START -> Tutorial 1
+python main.py --skip-intro      # empieza en la pantalla de título
+python main.py --level 3         # entra directo al nivel 3
 pytest -q                        # tests del modelo y del solver
 python docs/build_document.py    # regenera el documento Word
 ```
@@ -38,21 +39,27 @@ python docs/build_document.py    # regenera el documento Word
 
 | Tecla | Acción |
 |---|---|
-| Enter / Espacio (pantalla inicial) | Abrir el menú |
-| Flechas (menú) | Elegir nivel |
-| Enter / Espacio (menú) | Jugar el nivel |
+| Cualquier tecla / clic (intro) | Saltar el intro |
+| Enter / Espacio / clic en START | Empezar (abre el Tutorial 1) |
+| Enter / Espacio (globo del pingüino) | Siguiente página del tutorial (Esc la salta) |
 | Flechas | Mover al patinador |
 | V / F | Responder la pregunta de lógica (Esc la cancela) |
+| Enter (nivel completado) | Siguiente nivel (R repite) |
+| Flechas + Enter (menú) | Elegir y jugar un nivel |
 | Z / Backspace | Deshacer |
 | R | Reiniciar nivel |
 | S | Mostrar/ocultar solución óptima |
 | N / P | Nivel siguiente / anterior |
 | Esc | Volver al menú (en el menú: salir) |
 
-La pantalla inicial presenta Frozen Paths y DA Games con un breve sonido original.
-El pingüino guía al jugador con ventanas de tutorial en los dos primeros niveles y
-lo felicita al completar el último. Los controles principales también aparecen en
-la interfaz durante el juego.
+Al abrir el juego aparece el intro animado de DA Games (fondo negro, logo de bloques
+de hielo y sonido chiptune original), luego la pantalla de título con un solo botón
+START que lleva directo al primer tutorial. El pingüino guía (inspirado en Piplup)
+explica cada paso con globos de diálogo que salen de él, hace las preguntas de los
+icebergs y avisa si aciertas o fallas. Al completar un nivel aparece un popup con
+estrellas (1 a 3 según tu puntaje frente al óptimo). Todo el texto usa una fuente
+arcade propia de 5x7 y las teclas en pantalla también se pueden pulsar con el ratón.
+Los sonidos y gráficos se generan por código: no hay archivos de imagen ni de audio.
 
 ## Modelo matemático (resumen)
 
@@ -83,12 +90,14 @@ frozen-paths/
 │   ├── solver.py               # backtracking: camino hamiltoniano de peso máximo
 │   ├── logic.py                # fórmulas, tablas de verdad y generador de preguntas
 │   └── game/
-│       ├── app.py              # loop, reglas R1-R4, HUD, overlay de solución
+│       ├── app.py              # loop, reglas R1-R4, HUD, pingüino guía, popups
+│       ├── intro.py            # intro animado del estudio DA GAMES
 │       ├── menu.py             # selector de niveles con miniatura
-│       ├── config.py           # paleta, tamaño de tile, escala
-│       ├── audio.py            # sonido original de inicio, sintetizado localmente
+│       ├── ui.py               # teclas, botones, paneles y globos de diálogo
+│       ├── config.py           # paleta, tamaño de tile, escala, medidas
+│       ├── audio.py            # sonidos chiptune sintetizados localmente
 │       ├── pixel_art.py        # sprites procedurales (patinador, pingüino, roca, hielo)
-│       └── pixel_font.py       # fuente bitmap y etiquetas de controles
+│       └── pixel_font.py       # fuente arcade 5x7 (tildes, flechas, símbolos lógicos)
 ├── tests/                      # pytest: nivel, análisis, solver
 └── docs/
     ├── build_document.py       # genera el Word con python-docx
@@ -113,7 +122,7 @@ frozen-paths/
 
 ## Icebergs lógicos (`?`)
 
-Una celda `?` es un pedazo de iceberg que tapa el hielo (sigue siendo un vértice del grafo, así que el análisis de paridad y el solver no cambian). Al intentar entrar aparece una pregunta de lógica proposicional. Se responde con **V** (verdadero) o **F** (falso): si acierta, el hielo se rompe y el patinador avanza; si falla, el iceberg sigue ahí, suma un *fallo* y la siguiente vez sale otra pregunta. Las celdas `?` **adyacentes forman un solo iceberg**: una respuesta correcta rompe todas sus celdas a la vez.
+Una celda `?` es un pedazo de iceberg que tapa el hielo (sigue siendo un vértice del grafo, así que el análisis de paridad y el solver no cambian). Al intentar entrar, el pingüino hace una pregunta de lógica proposicional: muestra los datos (si los hay), la fórmula en símbolos, cómo se lee y la pregunta. Se responde con **V** (verdadero) o **F** (falso): si acierta, el hielo se rompe y el patinador avanza; si falla, el iceberg sigue ahí, suma un *fallo* y la siguiente vez sale otra pregunta. Las celdas `?` **adyacentes forman un solo iceberg**: una respuesta correcta rompe todas sus celdas a la vez.
 
 Las respuestas **no están escritas en ningún lado**: `frozen_paths/logic.py` arma cada pregunta al azar y la respuesta sale de evaluar la fórmula (tablas de verdad). Tipos, tomados del Apéndice A del libro:
 
@@ -162,6 +171,6 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 - [ ] Pantalla final: ruta del jugador vs ruta óptima lado a lado
 - [ ] Más niveles con dificultad creciente (incluir uno *Imposible* por paridad)
 - [ ] Movimientos especiales (saltos/piruetas) como aristas extra con peso propio
-- [ ] Sonidos y animación de deslizamiento
+- [x] Sonidos y animación de deslizamiento
 - [ ] Migrar a pygbag (loop `async`) y desplegar en GitHub Pages
 - [ ] Declarar uso de herramientas de IA en el documento final

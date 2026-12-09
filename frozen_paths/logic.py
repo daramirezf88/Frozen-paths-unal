@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import itertools
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------- formulas
 
@@ -143,6 +143,15 @@ def to_text(f: Formula) -> str:
     return f"{left} {WORDS[type(f)]} {right}"
 
 
+def letters_only(f: Formula) -> Formula:
+    """Same formula with every concrete statement replaced by its letter."""
+    if isinstance(f, Var):
+        return Var(f.name)
+    if isinstance(f, Not):
+        return Not(letters_only(f.arg))
+    return type(f)(letters_only(f.left), letters_only(f.right))
+
+
 def _operand(f: Formula) -> str:
     return to_text(f) if isinstance(f, Var) else f"({to_text(f)})"
 
@@ -166,12 +175,12 @@ def _row(env: Env) -> str:
 
 
 def explain_evaluation(f: Formula, env: Env) -> str:
-    """Un paso de evaluacion: valores de los hijos del conectivo principal."""
+    """Un paso de evaluacion con simbolos: valores de los hijos del conectivo principal."""
     result = _vf(evaluate(f, env))
     if isinstance(f, Not):
-        return f"NO {_vf(evaluate(f.arg, env))} = {result}"
+        return f"¬{_vf(evaluate(f.arg, env))} = {result}"
     left, right = _vf(evaluate(f.left, env)), _vf(evaluate(f.right, env))
-    return f"{left} {WORDS[type(f)]} {right} = {result}"
+    return f"{left} {SYMBOLS[type(f)]} {right} = {result}"
 
 
 # ------------------------------------------------------------------- hechos
@@ -264,11 +273,12 @@ TAUTOLOGY_MODELS = (
 class Question:
     kind: str
     title: str
-    lines: list[str]  # enunciado
-    symbols: list[str]  # equivalent formula in propositional notation
+    lines: list[str]  # how each formula reads in words (same order as `symbols`)
+    symbols: list[str]  # formulas in the book's notation
     ask: str  # lo que se pregunta (se responde V o F)
     answer: bool  # calculada por el programa, nunca escrita a mano
     explanation: str  # pista corta para mostrar tras responder
+    context: list[str] = field(default_factory=list)  # datos previos: valores o significado de P y Q
 
 
 KINDS = ("valor", "equivalencia", "tautologia")
@@ -294,22 +304,23 @@ class QuestionGenerator:
                 second = random_fact(rng)
             atoms = [Var("P", first.text), Var("Q", second.text)]
             env = {"P": first.value, "Q": second.value}
-            premise = [f"P: {first.text}", f"Q: {second.text}"]
+            context = [f"P: {first.text}", f"Q: {second.text}"]
         else:  # letras con valores asignados al azar
             n1, n2 = self._letters()
             env = {n1: rng.random() < 0.5, n2: rng.random() < 0.5}
             atoms = [Var(n1), Var(n2)]
             word = {True: "VERDADERA", False: "FALSA"}
-            premise = [f"SUPONGA {n1}={word[env[n1]]} Y {n2}={word[env[n2]]}."]
+            context = [f"{n1} ES {word[env[n1]]}", f"{n2} ES {word[env[n2]]}"]
         f = random_formula(rng, atoms)
         return Question(
             kind="valor",
             title="ICEBERG",
-            lines=premise + [f"SE LEE: {to_text(f)}"],
+            lines=[to_text(letters_only(f))],
             symbols=[to_symbols(f)],
-            ask="¿ES VERDADERA ESA AFIRMACIÓN?",
+            ask="¿ES VERDADERA?",
             answer=evaluate(f, env),
             explanation=explain_evaluation(f, env),
+            context=context,
         )
 
     def _equivalencia(self) -> Question:
@@ -351,7 +362,8 @@ class QuestionGenerator:
             title="ICEBERG",
             lines=[to_text(f)],
             symbols=[to_symbols(f)],
-            ask=f"¿ES VERDADERA PARA CUALQUIER VALOR DE {' Y '.join(names)}?",
+            ask="¿ES SIEMPRE VERDADERA?",
             answer=counter is None,
             explanation=f"VERDADERA EN LAS {rows} FILAS" if counter is None else f"FALLA CON {_row(counter)}",
+            context=[f"{' Y '.join(names)} PUEDEN SER V O F."],
         )

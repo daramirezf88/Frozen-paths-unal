@@ -31,13 +31,38 @@ def test_tutorial_popups_pause_movement_until_dismissed(game):
     assert game.tutorial_page is None
 
 
-def test_splash_start_button_opens_the_level_menu(game):
+def test_intro_can_be_skipped_to_the_title_screen(game):
+    game.open_intro()
+
+    game.handle_key(pygame.K_SPACE)
+
+    assert game.mode == "splash"
+
+
+def test_start_button_goes_straight_to_the_first_tutorial(game):
     game.open_splash()
     center = game.splash_button.center
 
     game.handle_mouse((center[0] * SCALE, center[1] * SCALE))
 
-    assert game.mode == "menu"
+    assert game.mode == "play"
+    assert game.index == 0
+    assert game.tutorial_page == 0
+
+
+def test_every_screen_draws_without_errors(game):
+    game.open_intro()
+    game.draw()
+    game.open_splash()
+    game.draw()
+    game.load(1)
+    game.draw()
+    game.tutorial_page = None
+    game.path = [(0, 0), (1, 0), (1, 1)]
+    game.try_move(0, 1)
+    game.draw()
+    game.open_menu()
+    game.draw()
 
 
 def test_correct_iceberg_answer_breaks_the_group_and_advances(game):
@@ -65,6 +90,21 @@ def test_final_level_completion_displays_congratulations_and_returns_to_menu(gam
 
     game._advance(target)
 
+    assert game.won and game.mode == "play"  # the result popup comes first
+    assert game.handle_key(pygame.K_RETURN)
     assert game.mode == "ending"
     assert game.handle_key(pygame.K_RETURN)
     assert game.mode == "menu"
+
+
+def test_winning_a_level_waits_for_enter_before_the_next_one(game):
+    game.tutorial_page = None
+    game.solver_threads[0].join()
+    for cell in game.optimal[0].path[1:]:
+        game._advance(cell)
+
+    assert game.won and game.index == 0
+    game.handle_key(pygame.K_RIGHT)
+    assert game.index == 0
+    game.handle_key(pygame.K_RETURN)
+    assert game.index == 1 and game.tutorial_page == 0

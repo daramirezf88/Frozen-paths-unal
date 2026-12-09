@@ -18,7 +18,7 @@ levels/*.json  ──►  level.py  ──►  graph.py (WeightedGraph)
                  analysis.py        solver.py         game/app.py
                  (¿es posible?)     (óptimo)          (jugar y dibujar)
                                                           │
-                                         game/menu.py, pixel_art.py, pixel_font.py, audio.py, config.py
+                     game/intro.py, menu.py, ui.py, pixel_art.py, pixel_font.py, audio.py, config.py
 ```
 
 - **Capa matemática** (`graph.py`, `level.py`, `analysis.py`, `solver.py`): no importa pygame. Se puede usar y probar sin ventana. Es lo que se evalúa en "rigor" y "fidelidad al modelo".
@@ -31,7 +31,7 @@ Esta separación es importante para la rúbrica: *"si se quita el modelo matemá
 1. `python main.py` ejecuta `main()`.
 2. `list_levels("levels")` devuelve los `level_*.json` ordenados.
 3. `Game(...)` inicializa pygame, construye los sprites y **carga todos los niveles** (`load_level`) calculando su viabilidad (`hamiltonian_path_feasible`).
-4. Si no se pasó `--level`, muestra la pantalla inicial (`mode = "splash"`) antes del menú; si se pasó, entra directo al nivel.
+4. Si no se pasó `--level`, reproduce el intro de DA GAMES (`mode = "intro"`, se salta con cualquier tecla o clic), luego la pantalla de título (`mode = "splash"`) con un solo botón START que abre directamente el Tutorial 1. Con `--skip-intro` empieza en el título; con `--level N` entra directo al nivel.
 5. `Game.run()` es el loop principal (30 FPS):
    - lee eventos de teclado y los manda a `handle_key`;
    - llama `draw()`;
@@ -122,41 +122,58 @@ Si nunca se completó un camino, `best_score` sigue en `-1` y se devuelve `None`
 Constantes visuales. Lo importante:
 - `TILE = 16`: cada celda mide 16x16 "píxeles de arte".
 - `SCALE = 4`: cada píxel de arte se ve como 4x4 en pantalla.
+- `HUD_HEIGHT`, `FOOTER_HEIGHT`, `SIDE_W`, `MIN_WIDTH`, `MIN_HEIGHT`: medidas del lienzo. La ventana es **fija** para todas las pantallas (se calcula con el tablero más grande), así no cambia de tamaño al pasar de nivel.
 - `PALETTE`: paleta limitada (estética pixel art). Cambiar un color aquí lo cambia en todo el juego.
 
 ### 5.2 Técnica de pixel art (cómo se logra el look)
 
-Todo se dibuja en un `Surface` pequeño llamado `canvas` (por ejemplo 176x128) y al final se escala con `pygame.transform.scale`, que usa **vecino más cercano**: los píxeles se agrandan sin suavizarse, por eso se ven nítidos y cuadrados. Nunca se dibuja directamente en la ventana grande.
+Todo se dibuja en un `Surface` pequeño llamado `canvas` (unos 254x164) y al final se escala con `pygame.transform.scale`, que usa **vecino más cercano**: los píxeles se agrandan sin suavizarse, por eso se ven nítidos y cuadrados. El escalado va a una superficie intermedia (`scaled`) que luego se copia a la ventana: en macOS la ventana tiene canal alfa y así queda opaca. El texto es la única excepción: se dibuja después, directamente en la ventana (ver 5.4).
 
 ### 5.3 `pixel_art.py`: sprites sin archivos de imagen
 
-- `SKATER`, `PENGUIN` y `ROCK` son listas de 16 strings de 16 caracteres. Cada letra es un color (`COLOR_KEYS`), `.` es transparente.
+- `SKATER`, `ICEBERG` y `ROCK` son listas de 16 strings de 16 caracteres. Cada letra es un color (`COLOR_KEYS`), `.` es transparente.
+- El pingüino guía (estilo Piplup: cabeza grande azul oscuro, mancha blanca, ojos grandes, pico amarillo y capa) mide 32x32. Solo se escribe la mitad izquierda (`PENGUIN_HALF`) y `penguin_frame` la refleja; tiene tres expresiones: ojos abiertos, parpadeo y feliz (`^ ^`).
+- `iceberg_sprite` añade un `?` azul al iceberg para que se lea como "pregunta pendiente".
 - `sprite_from_map` convierte ese mapa en un `Surface` píxel por píxel.
 - `ice_tile(visited)` dibuja el hielo por código: color base, borde inferior/derecho más oscuro (efecto bisel) y un brillo diagonal; si está visitado, más oscuro y con una grieta.
 - `SpriteSheet` crea todos los sprites una vez (requiere `pygame.init()` antes).
 
-Para editar el patinador o el pingüino basta con cambiar letras en sus mapas. Si una fila no tiene 16 caracteres, salta un `assert`.
+Para editar el patinador o el pingüino basta con cambiar letras en sus mapas. Si una fila del patinador no tiene 16 caracteres, salta un `assert`.
 
 ### 5.4 `pixel_font.py`: texto bitmap
 
-El canvas y la fuente usan la misma escala de píxeles: `TextLayer` dibuja los glifos bitmap después de ampliar el canvas, sin suavizado. Incluye signos españoles y conectores lógicos. `text_width` mide en píxeles de arte, `wrap` parte líneas largas y `fit` recorta con puntos suspensivos.
+Fuente arcade propia de 5x7 (mayúsculas, ancho proporcional) con tildes, Ñ, ¿¡, flechas `← ↑ ↓ →`, conectores `∧ ∨ ¬ → ↔` y `★ ✓`. `TextLayer` dibuja el texto **después** de ampliar el canvas: cada píxel de la fuente mide `size` píxeles de pantalla (2 por defecto), así el texto es más nítido que el arte. Las posiciones siguen en píxeles de arte. Opciones: `shadow`, `outline` (títulos) y `dim(factor, hide)` para oscurecer el texto detrás de un popup. `text_width` mide en píxeles de arte, `wrap` parte líneas largas y `fit` recorta con puntos suspensivos.
+
+### 5.4b `ui.py`, `intro.py` y `audio.py`
+
+- `ui.py`: widgets en pixel art. `keycap` dibuja una tecla con cara clara y borde inferior; `control_hint`/`hint_row` la combinan con su acción; `panel`, `button` (START) y `bubble` (globo de diálogo con colita hacia el pingüino).
+- `intro.py`: `StudioIntro` arma el logo DA con bloques de hielo que vuelan a su sitio, destello, letras de GAMES una a una y fundido a negro (unos 3,7 s).
+- `audio.py`: sonidos chiptune sintetizados al vuelo (sin archivos): `play_intro` sincronizado con la animación y `play(nombre)` para mover, deshacer, pregunta, acierto, fallo, sin salida y victoria. Si no hay dispositivo de audio, solo avisa con un warning.
 
 ### 5.5 `menu.py`: selector de niveles
 
 `LevelMenu` recibe los niveles, su viabilidad y el diccionario `best_scores` (compartido con `Game`, así ve los récords al instante).
 
 - `handle_key`: flechas cambian `selected`; Enter/Espacio devuelve `"play"`; Esc devuelve `"quit"`.
-- `draw`: título, lista (fila seleccionada resaltada con `>`), miniatura del nivel y etiquetas de teclas para mover, jugar y salir.
-- `ok` junto al tamaño indica nivel completado en la sesión.
+- `draw`: título, lista de tarjetas (la seleccionada con borde dorado), miniatura del nivel con viabilidad, mejor puntaje e icebergs, y teclas para elegir, jugar y salir. Devuelve las filas para poder elegir con el ratón.
+- `✓` indica nivel completado en la sesión. `stars_for(puntos, óptimo)` da 1 a 3 estrellas (3 = ruta óptima, 2 = al menos 80 %).
 
 ### 5.6 `app.py`: la clase `Game`
 
-Incluye los modos `"splash"`, `"menu"`, `"play"` y `"ending"`. El pingüino presenta ventanas de tutorial en los dos primeros niveles y felicita al jugador tras completar el último.
+Modos: `"intro"`, `"splash"`, `"menu"`, `"play"` y `"ending"`. Flujo: intro → título (START) → Tutorial 1 → Tutorial 2 → Nivel 1 → pantalla final → menú.
+
+El pingüino vive en la columna derecha y **habla con globos** que salen de él (`speech()` decide qué dice, `draw_guide()` lo dibuja con una animación de crecimiento). Prioridad: página de tutorial → pregunta del iceberg → resultado de la respuesta → sin salida → pista. Las páginas de tutorial (`TUTORIALS`) pueden resaltar en el tablero el patinador, los pesos o los icebergs.
+
+La pregunta del iceberg se muestra sin redundancia: datos previos (`question.context`), fórmula en símbolos (grande), cómo se lee (`question.lines`) y la pregunta (`question.ask`). La leyenda de símbolos se explica una sola vez en el Tutorial 2.
+
+Al ganar aparece un **popup centrado** (`draw_win_popup`) con estrellas, puntos vs. óptimo y teclas SIGUIENTE/REPETIR; el resto de la pantalla se oscurece. El óptimo se calcula en un hilo en segundo plano al cargar cada nivel (`_start_solver`), así el popup no congela el juego.
+
+Las teclas dibujadas en pantalla (`add_hints`) también se pueden pulsar con el ratón (`click_targets`).
 
 **Estado de una partida**
 - `self.path`: el camino del jugador `P = (v₀, …, vₖ)`.
 - `self.score`: `W(P)`.
-- `self.solution`, `self.solved`, `self.show_solution`: resultado del solver (se calcula solo la primera vez que se pulsa S y se guarda).
+- `self.solution`, `self.solved`, `self.show_solution`: ruta óptima mostrada con S (sale de `self.optimal`, calculado en segundo plano).
 
 **Reglas del documento implementadas aquí**
 
@@ -169,19 +186,18 @@ Incluye los modos `"splash"`, `"menu"`, `"play"` y `"ending"`. El pingüino pres
 
 **Teclado (`handle_key`)**
 - En menú delega a `LevelMenu.handle_key`.
-- En juego: flechas (`KEY_TO_DIR` traduce tecla a `(dr, dc)`), Z/Backspace deshacer, R reiniciar, S solución, N/P cambiar nivel, Esc volver al menú.
+- En juego: flechas (`KEY_TO_DIR` traduce tecla a `(dr, dc)`), Z/Backspace deshacer, R reiniciar, S solución, N/P cambiar nivel, Esc volver al menú. Con el popup de victoria: Enter siguiente nivel (o pantalla final), R repetir.
 
 **Dibujo (`draw` / `draw_game`)**, en este orden (lo de abajo tapa lo de arriba):
 1. `draw_board`: hielo, hielo visitado, rocas, marca verde del inicio.
 2. `draw_trail`: línea roja del recorrido del jugador.
 3. `draw_solution`: línea dorada del óptimo (si está activa).
 4. `draw_weights`: insignias doradas con el peso en aristas con `w > 1`, en el borde entre las dos celdas.
-5. El patinador en la última celda del camino.
-6. `draw_hud` (nivel, viabilidad, puntos, celdas, óptimo) y `draw_footer` (controles, o mensaje de victoria/bloqueo).
+5. `draw_focus` (resaltado parpadeante) y `draw_skater` (se desliza entre casillas).
+6. `draw_hud` (nivel, viabilidad, puntos, celdas, óptimo) y `draw_footer` (teclas).
+7. `draw_guide` (pingüino y globo) o `draw_win_popup`, y por encima las partículas (hielo roto, confeti).
 
-Al final, escala `canvas` a la ventana y `display.flip()`.
-
-`_resize` calcula el tamaño del lienzo según el nivel; `_set_canvas` recrea el lienzo y la ventana (también lo usa el menú).
+Al final, escala `canvas` a la ventana, dibuja el texto y `display.flip()`.
 
 ## 6. Tests (`tests/`)
 
@@ -189,7 +205,7 @@ Al final, escala `canvas` a la ventana y `display.flip()`.
 - `test_level.py`: grilla a grafo, pesos simétricos, error si el peso cae en una arista inexistente.
 - `test_analysis.py`: bipartición de una grilla, rechazo por paridad, rechazo por desconexión.
 - `test_solver.py`: elige la ruta más pesada, devuelve `None` si no hay solución, y valida caminos para los niveles incluidos.
-- `test_game_flow.py`: tutoriales, apertura de icebergs y felicitación al terminar.
+- `test_game_flow.py`: intro que se puede saltar, START que abre el Tutorial 1, tutoriales, apertura de icebergs, popup de victoria, felicitación final y que todas las pantallas se dibujen sin errores.
 
 Ejecutar: `pytest -q`.
 
