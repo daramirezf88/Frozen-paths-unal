@@ -1,7 +1,7 @@
 # Manual del código (uso interno, no entregable)
 
 Guía para entender cómo está construido Frozen Paths y poder responder preguntas de verificación sobre el código. Está pensada para leerse de arriba hacia abajo con el proyecto abierto en PyCharm.
-manual
+
 ---
 
 ## 1. Idea general en una frase
@@ -18,7 +18,7 @@ levels/*.json  ──►  level.py  ──►  graph.py (WeightedGraph)
                  analysis.py        solver.py         game/app.py
                  (¿es posible?)     (óptimo)          (jugar y dibujar)
                                                           │
-                                         game/menu.py, pixel_art.py, pixel_font.py, config.py
+                                         game/menu.py, pixel_art.py, pixel_font.py, audio.py, config.py
 ```
 
 - **Capa matemática** (`graph.py`, `level.py`, `analysis.py`, `solver.py`): no importa pygame. Se puede usar y probar sin ventana. Es lo que se evalúa en "rigor" y "fidelidad al modelo".
@@ -31,7 +31,7 @@ Esta separación es importante para la rúbrica: *"si se quita el modelo matemá
 1. `python main.py` ejecuta `main()`.
 2. `list_levels("levels")` devuelve los `level_*.json` ordenados.
 3. `Game(...)` inicializa pygame, construye los sprites y **carga todos los niveles** (`load_level`) calculando su viabilidad (`hamiltonian_path_feasible`).
-4. Si no se pasó `--level`, abre el menú (`mode = "menu"`); si se pasó, entra directo a jugar (`mode = "play"`).
+4. Si no se pasó `--level`, muestra la pantalla inicial (`mode = "splash"`) antes del menú; si se pasó, entra directo al nivel.
 5. `Game.run()` es el loop principal (30 FPS):
    - lee eventos de teclado y los manda a `handle_key`;
    - llama `draw()`;
@@ -130,28 +130,28 @@ Todo se dibuja en un `Surface` pequeño llamado `canvas` (por ejemplo 176x128) y
 
 ### 5.3 `pixel_art.py`: sprites sin archivos de imagen
 
-- `SKATER` y `ROCK` son listas de 16 strings de 16 caracteres. Cada letra es un color (`COLOR_KEYS`), `.` es transparente.
+- `SKATER`, `PENGUIN` y `ROCK` son listas de 16 strings de 16 caracteres. Cada letra es un color (`COLOR_KEYS`), `.` es transparente.
 - `sprite_from_map` convierte ese mapa en un `Surface` píxel por píxel.
 - `ice_tile(visited)` dibuja el hielo por código: color base, borde inferior/derecho más oscuro (efecto bisel) y un brillo diagonal; si está visitado, más oscuro y con una grieta.
 - `SpriteSheet` crea todos los sprites una vez (requiere `pygame.init()` antes).
 
-Para editar el patinador basta con cambiar letras en `SKATER`. Si una fila no tiene 16 caracteres, salta un `assert`.
+Para editar el patinador o el pingüino basta con cambiar letras en sus mapas. Si una fila no tiene 16 caracteres, salta un `assert`.
 
-### 5.4 `pixel_font.py`: fuente bitmap 3x5
+### 5.4 `pixel_font.py`: texto bitmap
 
-La fuente por defecto de pygame se veía borrosa al escalar. Cada carácter es una matriz de 3x5 (`GLYPHS`). `render_text` pasa el texto a mayúsculas y pinta cada `#`. Caracteres sin glyph (tildes, por ejemplo) salen en blanco, por eso los textos del juego evitan tildes. `text_width` permite alinear a la derecha.
+El canvas y la fuente usan la misma escala de píxeles: `TextLayer` dibuja los glifos bitmap después de ampliar el canvas, sin suavizado. Incluye signos españoles y conectores lógicos. `text_width` mide en píxeles de arte, `wrap` parte líneas largas y `fit` recorta con puntos suspensivos.
 
 ### 5.5 `menu.py`: selector de niveles
 
 `LevelMenu` recibe los niveles, su viabilidad y el diccionario `best_scores` (compartido con `Game`, así ve los récords al instante).
 
 - `handle_key`: flechas cambian `selected`; Enter/Espacio devuelve `"play"`; Esc devuelve `"quit"`.
-- `draw`: título, lista (fila seleccionada resaltada con `>`), y abajo una **miniatura** del nivel (6 px por celda: hielo, roca, inicio en verde) con *Viable/Imposible*, número de celdas y mejor puntaje.
+- `draw`: título, lista (fila seleccionada resaltada con `>`), miniatura del nivel y etiquetas de teclas para mover, jugar y salir.
 - `ok` junto al tamaño indica nivel completado en la sesión.
 
 ### 5.6 `app.py`: la clase `Game`
 
-Tiene dos modos: `"menu"` y `"play"`.
+Incluye los modos `"splash"`, `"menu"`, `"play"` y `"ending"`. El pingüino presenta ventanas de tutorial en los dos primeros niveles y felicita al jugador tras completar el último.
 
 **Estado de una partida**
 - `self.path`: el camino del jugador `P = (v₀, …, vₖ)`.
@@ -188,7 +188,8 @@ Al final, escala `canvas` a la ventana y `display.flip()`.
 - `conftest.py`: agrega la raíz del proyecto al `sys.path` para importar `frozen_paths` sin instalarlo.
 - `test_level.py`: grilla a grafo, pesos simétricos, error si el peso cae en una arista inexistente.
 - `test_analysis.py`: bipartición de una grilla, rechazo por paridad, rechazo por desconexión.
-- `test_solver.py`: elige la ruta más pesada, devuelve `None` si no hay solución, y **todos los niveles incluidos son resolubles con caminos válidos** (este test protege contra crear un nivel imposible por error).
+- `test_solver.py`: elige la ruta más pesada, devuelve `None` si no hay solución, y valida caminos para los niveles incluidos.
+- `test_game_flow.py`: tutoriales, apertura de icebergs y felicitación al terminar.
 
 Ejecutar: `pytest -q`.
 
@@ -199,7 +200,7 @@ Ejecutar: `pytest -q`.
 ## 8. Recetas rápidas
 
 **Agregar un nivel**
-1. Crear `levels/level_04.json` (el número define el orden).
+1. Crear `levels/level_04.json` (el número define el orden). Con `"tutorial": true` el nivel se rotula «Tutorial N»; sin esa clave, «Nivel N»; cada tipo se cuenta aparte.
 2. Correr `pytest -q`: si el nivel no tiene solución, falla `test_bundled_levels_are_solvable`.
 3. Si a propósito se quiere un nivel imposible, habrá que excluirlo de ese test.
 

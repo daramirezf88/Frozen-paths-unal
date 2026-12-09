@@ -1,6 +1,8 @@
 """Level loading: JSON grid -> WeightedGraph.
 
 Grid symbols:  '.' ice   '#' rock (blocked)   'S' start (ice)
+               '?' iceberg piece (ice blocked until a logic question is answered;
+               adjacent '?' cells form ONE iceberg)
 """
 
 import json
@@ -12,6 +14,7 @@ from frozen_paths.graph import Cell, WeightedGraph
 ICE = "."
 ROCK = "#"
 START = "S"
+ICEBERG = "?"  # pedazo de iceberg: bloquea la celda hasta responder una pregunta
 
 # 4-neighbourhood: up, down, left, right
 DIRECTIONS = [(-1, 0), (1, 0), (0, -1), (0, 1)]
@@ -25,13 +28,29 @@ class Level:
     start: Cell
     blocked: set[Cell]
     graph: WeightedGraph
-    questions: dict[Cell, "InteractiveQuestion"] = field(default_factory=dict)
+    # Cada iceberg es un grupo de celdas '?' adyacentes; una respuesta correcta lo rompe entero
+    icebergs: list[frozenset[Cell]] = field(default_factory=list)
+    iceberg_of: dict[Cell, frozenset[Cell]] = field(default_factory=dict)
+    tutorial: bool = False  # niveles de practica: se numeran aparte (Tutorial 1, 2...)
 
 
-@dataclass(frozen=True)
-class InteractiveQuestion:
-    prompt: str
-    bonus: int
+def _group_icebergs(cells: set[Cell]) -> list[frozenset[Cell]]:
+    """Agrupa las celdas '?' en componentes conexas (vecindad de 4)."""
+    groups: list[frozenset[Cell]] = []
+    seen: set[Cell] = set()
+    for origin in sorted(cells):
+        if origin in seen:
+            continue
+        group, stack = set(), [origin]
+        while stack:
+            r, c = stack.pop()
+            if (r, c) in group:
+                continue
+            group.add((r, c))
+            stack.extend(nb for dr, dc in DIRECTIONS if (nb := (r + dr, c + dc)) in cells)
+        seen |= group
+        groups.append(frozenset(group))
+    return groups
 
 
 def parse_level(data: dict) -> Level:
@@ -41,8 +60,8 @@ def parse_level(data: dict) -> Level:
 
     graph = WeightedGraph()
     blocked: set[Cell] = set()
+    berg_cells: set[Cell] = set()
     start = None
-    questions: dict[Cell, InteractiveQuestion] = {}
 
     for r, line in enumerate(grid):
         if len(line) != cols:
@@ -53,6 +72,8 @@ def parse_level(data: dict) -> Level:
                 continue
             if symbol == START:
                 start = (r, c)
+            elif symbol == ICEBERG:
+                berg_cells.add((r, c))
             graph.add_vertex((r, c))
 
     if start is None:
@@ -72,26 +93,28 @@ def parse_level(data: dict) -> Level:
             raise ValueError(f"Weight defined on non-existent edge {u}-{v}")
         graph.add_edge(u, v, item["w"])
 
-    for item in data.get("questions", []):
-        cell = tuple(item["cell"])
-        if cell not in graph.vertices:
-            raise ValueError(f"Question defined on non-existent ice cell {cell}")
-        if cell in questions:
-            raise ValueError(f"Multiple questions defined for cell {cell}")
-        prompt = item.get("question", "")
-        bonus = item.get("bonus", 0)
-        if not isinstance(prompt, str) or not prompt.strip():
-            raise ValueError(f"Question at {cell} must have non-empty text")
-        if not isinstance(bonus, int) or isinstance(bonus, bool) or bonus < 0:
-            raise ValueError(f"Question bonus at {cell} must be a non-negative integer")
-        questions[cell] = InteractiveQuestion(prompt.strip(), bonus)
-
-    return Level(data.get("name", "Unnamed"), rows, cols, start, blocked, graph, questions)
+    icebergs = _group_icebergs(berg_cells)
+    iceberg_of = {cell: group for group in icebergs for cell in group}
+    return Level(data.get("name", "Unnamed"), rows, cols, start, blocked, graph, icebergs, iceberg_of,
+                 bool(data.get("tutorial", False)))
 
 
 def load_level(path: str | Path) -> Level:
     with open(path, encoding="utf-8") as f:
         return parse_level(json.load(f))
+
+
+def level_labels(levels: list[Level]) -> list[str]:
+    """Etiquetas del menu: 'Tutorial 1', 'Tutorial 2', 'Nivel 1', ... (cada tipo cuenta aparte)."""
+    labels, tutorials, regular = [], 0, 0
+    for level in levels:
+        if level.tutorial:
+            tutorials += 1
+            labels.append(f"Tutorial {tutorials}")
+        else:
+            regular += 1
+            labels.append(f"Nivel {regular}")
+    return labels
 
 
 def list_levels(directory: str | Path) -> list[Path]:

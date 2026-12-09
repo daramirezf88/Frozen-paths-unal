@@ -2,11 +2,12 @@
 
 TILE = 16        # tile size in "art" pixels
 SCALE = 4        # art pixel -> screen pixels
-HUD_HEIGHT = 22  # art pixels reserved for the top bar
-FOOTER_HEIGHT = 9
-MARGIN = 8
-MIN_WIDTH = 176  # keeps the HUD readable on small boards
+HUD_HEIGHT = 25  # art pixels reserved for the top bar
+FOOTER_HEIGHT = 34
+MARGIN = 10
+MIN_WIDTH = 208  # leaves room for readable pixel labels and control hints
 FPS = 30
+MIN_PANEL_HEIGHT = 144  # levels with icebergs need room for the question card
 
 # Limited palette (pixel art look)
 PALETTE = {
@@ -24,6 +25,9 @@ PALETTE = {
     "rock_dark": (72, 64, 84),
     "outline": (20, 16, 28),
     "start": (120, 230, 140),
+    "berg_light": (240, 250, 255),
+    "berg_mid": (170, 214, 240),
+    "berg_dark": (92, 148, 204),
     "gold": (252, 204, 72),
     "trail": (255, 120, 120),
     "solution": (252, 204, 72),
@@ -34,7 +38,4 @@ PALETTE = {
     "blade": (220, 228, 236),
     "win": (120, 230, 140),
     "lose": (255, 120, 120),
-    "question": (252, 204, 72),
-    "modal": (14, 20, 36),
-    "button": (52, 92, 148),
 }

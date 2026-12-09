@@ -1,4 +1,4 @@
-"""Entry point: python main.py [--level N]  (without --level opens the menu)"""
+"""Entry point: python main.py [--level N]  (without --level shows the splash screen)"""
 
 import argparse
 from pathlib import Path

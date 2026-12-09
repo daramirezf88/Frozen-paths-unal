@@ -43,6 +43,44 @@ ROCK = [
     "................",
 ]
 
+ICEBERG = [
+    "................",
+    ".......OO.......",
+    "......OWWO......",
+    ".....OWWWMO.....",
+    "...OOWWWWMMO....",
+    "..OWWWWWMMMMO...",
+    "..OWWWWWMMMMMO..",
+    ".OWWWWWMMMMMNNO.",
+    ".OWWWWMMMMMMNNO.",
+    ".OWWWMMMMMMNNNO.",
+    ".OWWMMMMMMMNNNO.",
+    "..OMMMMMMMNNNO..",
+    "..OOMMMMMNNNOO..",
+    "....OOOOOOOO....",
+    "................",
+    "................",
+]
+
+PENGUIN = [
+    "......OOOO......",
+    ".....OWWWO......",
+    "....OWWWWWO.....",
+    "...OWWWWWWWO....",
+    "..OWWWOWWWWO....",
+    "..OWWWOWWWWO....",
+    "...OWWWWWWWO....",
+    "..OWWWWWWWWWO...",
+    "..OWWWWWWWWWO...",
+    "...OWWWGGGWWO...",
+    "....OWWWWWO.....",
+    "....OWWWWWO.....",
+    "....OWWWWWO.....",
+    "...OOOW..WOOO...",
+    ".OOO........OOO.",
+    "................",
+]
+
 COLOR_KEYS = {
     "O": "outline",
     "H": "hat",
@@ -53,6 +91,10 @@ COLOR_KEYS = {
     "L": "rock_light",
     "R": "rock",
     "D": "rock_dark",
+    "W": "berg_light",
+    "M": "berg_mid",
+    "N": "berg_dark",
+    "G": "gold",
 }
 
 
@@ -97,3 +139,7 @@ class SpriteSheet:
         self.ice_visited = ice_tile(visited=True)
         self.rock = sprite_from_map(ROCK)
         self.skater = sprite_from_map(SKATER)
+        self.iceberg = sprite_from_map(ICEBERG)
+        self.penguin = sprite_from_map(PENGUIN)
+        # variante espejada para que un grupo de icebergs no se vea repetido
+        self.iceberg_flip = pygame.transform.flip(self.iceberg, True, False)

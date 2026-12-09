@@ -3,27 +3,27 @@
 import pygame
 
 from frozen_paths.game.config import FOOTER_HEIGHT, MIN_WIDTH, PALETTE
-from frozen_paths.game.pixel_font import render_text, text_width
+from frozen_paths.game.pixel_font import TextLayer, fit, text_width
 from frozen_paths.level import Level
 
-ROW_HEIGHT = 10
-LIST_TOP = 26
-MINI_CELL = 6  # preview cell size in art pixels
-PREVIEW_MAX_ROWS = 6  # reserve space for boards up to this height
-
-CONTROLS = "Flechas:elegir Enter:jugar Esc:salir"
+ROW_HEIGHT = 14
+LIST_TOP = 32
+MINI_CELL = 7  # preview cell size in art pixels
+PREVIEW_MAX_ROWS = 6  # reserve space for the tallest bundled board
 
 
 class LevelMenu:
-    def __init__(self, levels: list[Level], feasibility: list[bool], best_scores: dict[int, int]) -> None:
+    def __init__(self, levels: list[Level], feasibility: list[bool], best_scores: dict[int, int],
+                 labels: list[str]) -> None:
         self.levels = levels
+        self.labels = labels  # 'Tutorial 1', 'Nivel 1', ...
         self.feasibility = feasibility
         self.best_scores = best_scores  # shared with Game, filled when a level is completed
         self.selected = 0
 
     def size(self) -> tuple[int, int]:
         list_h = len(self.levels) * ROW_HEIGHT
-        preview_h = PREVIEW_MAX_ROWS * MINI_CELL + 16
+        preview_h = PREVIEW_MAX_ROWS * MINI_CELL + 18
         return MIN_WIDTH, LIST_TOP + list_h + 8 + preview_h + FOOTER_HEIGHT
 
     def handle_key(self, key: int) -> str | None:
@@ -40,41 +40,44 @@ class LevelMenu:
 
     # ---------- drawing ----------
 
-    def draw(self, canvas: pygame.Surface, skater: pygame.Surface) -> None:
+    def draw(self, canvas: pygame.Surface, guide: pygame.Surface, layer: TextLayer) -> None:
         width, height = canvas.get_size()
         canvas.fill(PALETTE["bg"])
 
         # Title bar
-        pygame.draw.rect(canvas, PALETTE["hud"], (0, 0, width, 20))
-        canvas.blit(render_text("Frozen Paths", PALETTE["text"]), (4, 4))
-        canvas.blit(render_text("Selecciona un nivel", PALETTE["muted"]), (4, 12))
+        pygame.draw.rect(canvas, PALETTE["hud"], (0, 0, width, 27))
+        layer.add("FROZEN PATHS", (6, 3), PALETTE["text"])
+        layer.add("SELECCIONA UN NIVEL", (6, 14), PALETTE["muted"])
 
-        self._draw_list(canvas)
+        self._draw_list(canvas, layer)
         preview_top = LIST_TOP + len(self.levels) * ROW_HEIGHT + 8
-        self._draw_preview(canvas, preview_top, skater)
+        self._draw_preview(canvas, preview_top, guide, layer)
 
-        footer_y = height - FOOTER_HEIGHT + 1
-        canvas.blit(render_text(CONTROLS, PALETTE["muted"]), (4, footer_y))
+        footer_y = height - 10
+        x = 4
+        for key, label in (("FLECHAS", "MOVER"), ("ENTER", "JUGAR"), ("ESC", "SALIR")):
+            x += layer.control_hint(canvas, key, label, x, footer_y) + 3
 
-    def _draw_list(self, canvas: pygame.Surface) -> None:
+    def _draw_list(self, canvas: pygame.Surface, layer: TextLayer) -> None:
         width = canvas.get_width()
         for i, level in enumerate(self.levels):
             y = LIST_TOP + i * ROW_HEIGHT
             selected = i == self.selected
             if selected:
-                pygame.draw.rect(canvas, PALETTE["hud"], (2, y - 2, width - 4, ROW_HEIGHT - 1))
-                canvas.blit(render_text(">", PALETTE["gold"]), (4, y))
+                pygame.draw.rect(canvas, PALETTE["hud"], (2, y - 3, width - 4, ROW_HEIGHT - 1))
+                layer.add(">", (5, y), PALETTE["gold"])
 
             color = PALETTE["gold"] if selected else PALETTE["text"]
-            canvas.blit(render_text(f"{i + 1} {level.name}", color), (10, y))
+            title = fit(f"{self.labels[i]}: {level.name}", width - 52)
+            layer.add(title, (15, y), color)
 
             # Check mark for completed levels, board size on the right
             size = f"{level.rows}x{level.cols}"
             if i in self.best_scores:
                 size = "ok " + size
-            canvas.blit(render_text(size, PALETTE["muted"]), (width - text_width(size) - 4, y))
+            layer.add(size, (width - text_width(size) - 4, y), PALETTE["muted"])
 
-    def _draw_preview(self, canvas: pygame.Surface, top: int, skater: pygame.Surface) -> None:
+    def _draw_preview(self, canvas: pygame.Surface, top: int, guide: pygame.Surface, layer: TextLayer) -> None:
         width = canvas.get_width()
         level = self.levels[self.selected]
 
@@ -88,6 +91,8 @@ class LevelMenu:
                     color = PALETTE["rock"]
                 elif cell == level.start:
                     color = PALETTE["start"]
+                elif cell in level.iceberg_of:
+                    color = PALETTE["berg_mid"]
                 else:
                     color = PALETTE["ice"]
                 rect = (x0 + c * MINI_CELL, top + r * MINI_CELL, MINI_CELL - 1, MINI_CELL - 1)
@@ -95,14 +100,14 @@ class LevelMenu:
 
         # Level info on the right half
         info_x = width // 2 + 4
-        tag, tag_color = ("Viable", "win") if self.feasibility[self.selected] else ("Imposible", "lose")
-        canvas.blit(render_text(tag, PALETTE[tag_color]), (info_x, top))
+        tag, tag_color = ("POSIBLE", "win") if self.feasibility[self.selected] else ("IMPOSIBLE", "lose")
+        layer.add(tag, (info_x, top), PALETTE[tag_color])
 
         cells = len(level.graph.vertices)
-        canvas.blit(render_text(f"Celdas {cells}", PALETTE["muted"]), (info_x, top + 9))
+        layer.add(f"Celdas {cells}", (info_x, top + 9), PALETTE["muted"])
 
         best = self.best_scores.get(self.selected)
         best_text = "Mejor -" if best is None else f"Mejor {best}"
-        canvas.blit(render_text(best_text, PALETTE["gold"]), (info_x, top + 18))
+        layer.add(best_text, (info_x, top + 18), PALETTE["gold"])
 
-        canvas.blit(skater, (width - skater.get_width() - 4, top + 14))
+        canvas.blit(guide, (width - guide.get_width() - 4, top + 14))
