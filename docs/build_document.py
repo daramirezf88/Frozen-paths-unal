@@ -56,7 +56,7 @@ def build():
         "cada casilla transitable exactamente una vez y maximizar su puntaje. Rocas y agua bloquean "
         "casillas; algunas aristas otorgan puntos adicionales. Para cruzar icebergs se responden "
         "preguntas de lógica proposicional, evaluadas mediante tablas de verdad. El juego incluye "
-        "una introducción, dos tutoriales guiados, tres niveles, animación y sonido, selector de "
+        "una introducción opcional, dos tutoriales guiados, tres niveles, animación y sonido, selector de "
         "niveles, puntaje y una ayuda que muestra una ruta óptima. El jugador recibe hasta tres "
         "estrellas según su puntaje frente al máximo."
     ))
@@ -123,15 +123,16 @@ def build():
         "conectividad y paridad (analysis.py), busca el óptimo (solver.py) y aplica las reglas "
         "en la interfaz (game/app.py). El solver usa poda por conectividad, extremos y una cota "
         "con las aristas de mayor peso; en escritorio calcula en segundo plano y en navegador "
-        "calcula sin hilos. En ambos modos muestra una ruta óptima con S. Si el build web no dispone "
+        "cede el control entre lotes para mantener la interfaz activa. En ambos modos muestra una "
+        "ruta óptima con S cuando está lista. Si el build web no dispone "
         "de pygame.mixer, el audio se omite. El callback on_step existe, pero aún no produce una "
         "animación de búsqueda."
     ))
     add_paragraph(doc, (
         "El problema del camino hamiltoniano es NP-completo, de modo que el tiempo de búsqueda "
         "puede crecer exponencialmente (Itai et al., 1982). El código incluye un ciclo asíncrono "
-        "para navegador y calcula allí el solver sin hilos; el modo de escritorio conserva su ciclo "
-        "y cálculo en segundo plano. La versión web se desplegó en GitHub Pages y se verificó en "
+        "para navegador y calcula allí el solver en lotes asíncronos; el modo de escritorio conserva "
+        "su ciclo y cálculo en segundo plano. La versión web se desplegó en GitHub Pages y se verificó en "
         "https://daramirezf88.github.io/Frozen-paths-unal/."
     ))
 

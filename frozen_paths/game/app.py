@@ -21,7 +21,7 @@ from frozen_paths.game.pixel_font import LINE_H, TextLayer, text_height, text_wi
 from frozen_paths.graph import Cell
 from frozen_paths.level import level_labels, load_level
 from frozen_paths.logic import Question, QuestionGenerator
-from frozen_paths.solver import Solution, solve
+from frozen_paths.solver import Solution, solve, solve_steps
 
 KEY_TO_DIR = {
     pygame.K_UP: (-1, 0),
@@ -117,6 +117,8 @@ class Game:
         self.best_scores: dict[int, int] = {}  # level index -> best completed score
         self.optimal: dict[int, Solution | None] = {}  # filled by the solver
         self.solver_threads: dict[int, threading.Thread] = {}
+        self.solver_tasks: dict[int, asyncio.Task[None]] = {}
+        self.pending_solver_indices: set[int] = set()
         self.menu = LevelMenu(self.levels, self.feasibility, self.best_scores, self.labels)
 
         # One fixed window for every screen: big enough for the largest board
@@ -194,6 +196,7 @@ class Game:
         board_w, board_h = self.level.cols * TILE, self.level.rows * TILE
         self.board_origin = (self.board_area.centerx - board_w // 2, self.board_area.centery - board_h // 2)
         self._start_solver(self.index)
+        self.solution = self.optimal.get(self.index)
         self.reset()
 
     def _tutorial_pages(self) -> list[tuple]:
@@ -217,12 +220,13 @@ class Game:
     # ---------- optimal route (computed in the background) ----------
 
     def _start_solver(self, index: int) -> None:
-        if index in self.optimal or index in self.solver_threads:
+        if (index in self.optimal or index in self.solver_threads or index in self.solver_tasks
+                or index in self.pending_solver_indices):
             return
         level = self.levels[index]
 
         if self.web_mode:
-            self.optimal[index] = solve(level.graph, level.start)
+            self.pending_solver_indices.add(index)
             return
 
         def work() -> None:
@@ -232,6 +236,28 @@ class Game:
         self.solver_threads[index] = thread
         thread.start()
 
+    def _start_pending_web_solvers(self) -> None:
+        for index in sorted(self.pending_solver_indices):
+            self.pending_solver_indices.remove(index)
+            self.solver_tasks[index] = asyncio.create_task(self._solve_web_level(index))
+
+    async def _solve_web_level(self, index: int) -> None:
+        level = self.levels[index]
+        steps = solve_steps(level.graph, level.start)
+        try:
+            while True:
+                for _ in range(256):
+                    try:
+                        next(steps)
+                    except StopIteration as result:
+                        self.optimal[index] = result.value
+                        if self.index == index:
+                            self.solution = result.value
+                        return
+                await asyncio.sleep(0)
+        finally:
+            self.solver_tasks.pop(index, None)
+
     def optimum_score(self) -> int | None:
         solution = self.optimal.get(self.index)
         return None if solution is None else solution.score
@@ -240,6 +266,9 @@ class Game:
         if self.index not in self.optimal:
             if self.web_mode:
                 self._start_solver(self.index)
+                self.solved = True
+                self.show_solution = not self.show_solution
+                return
             else:
                 self.solver_threads[self.index].join()
         self.solution = self.optimal[self.index]
@@ -355,6 +384,8 @@ class Game:
         if self.mode == "splash":
             if key in (pygame.K_RETURN, pygame.K_SPACE):
                 self.start_game()
+            elif key == pygame.K_i:
+                self.open_intro()
             elif key == pygame.K_ESCAPE:
                 return False
             return True
@@ -565,6 +596,8 @@ class Game:
         self.layer.add_centered("EL DESAFÍO DEL PATINADOR", (cx, 70), PALETTE["gold"], 2, PALETTE["outline"])
 
         ui.button(self.canvas, self.layer, self.splash_button, "START")
+        self.layer.add_centered("I: VER INTRO", (width / 2, self.splash_button.bottom + 10),
+                                PALETTE["muted"])
         if self.pulse(1.5):
             self.layer.add_centered("→", (self.splash_button.x - 8, self.splash_button.centery - 1), PALETTE["gold"], 3)
             self.layer.add_centered("←", (self.splash_button.right + 8, self.splash_button.centery - 1),
@@ -879,7 +912,7 @@ class Game:
         cx = box.centerx
         self.layer.add_centered("¡NIVEL COMPLETADO!", (cx, box.y + 10), PALETTE["gold"], 3, PALETTE["outline"])
         optimum = self.optimum_score()
-        stars = stars_for(self.score, optimum)
+        stars = stars_for(self.score, optimum) if optimum is not None else 0
         since = self.now() - self.won_at
         for s in range(3):
             shown = optimum is not None and s < stars and since > 0.35 + s * 0.25
@@ -928,6 +961,8 @@ class Game:
     async def run_web(self) -> None:
         running = True
         while running:
+            self._start_pending_web_solvers()
             running = self._run_frame()
+            self._start_pending_web_solvers()
             await asyncio.sleep(1 / FPS)
         pygame.quit()
