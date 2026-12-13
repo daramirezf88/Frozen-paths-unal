@@ -1,7 +1,7 @@
 """Maximum-weight Hamiltonian path by backtracking."""
 
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Generator
 
 from frozen_paths.graph import Cell, WeightedGraph
 
@@ -44,7 +44,12 @@ class Solution:
     explored: int  # nodes visited in the search tree
 
 
-def solve(graph: WeightedGraph, start: Cell, on_step: StepCallback | None = None) -> Solution | None:
+def solve_steps(
+    graph: WeightedGraph,
+    start: Cell,
+    on_step: StepCallback | None = None,
+) -> Generator[None, None, Solution | None]:
+    """Yield after each explored node so browser callers can keep the UI responsive."""
     total = len(graph.vertices)
     # Cota: cada paso usa una arista distinta, asi que `k` pasos nunca suman mas que
     # las `k` aristas mas pesadas. Es mucho mas ajustada que `k * max_w` cuando
@@ -61,11 +66,12 @@ def solve(graph: WeightedGraph, start: Cell, on_step: StepCallback | None = None
     path = [start]
     visited = {start}
 
-    def backtrack(current: Cell, score: int) -> None:
+    def backtrack(current: Cell, score: int) -> Generator[None, None, None]:
         nonlocal best_path, best_score, explored
         explored += 1
         if on_step:
             on_step(path, score)
+        yield None
 
         if len(path) == total:
             if score > best_score:
@@ -86,12 +92,21 @@ def solve(graph: WeightedGraph, start: Cell, on_step: StepCallback | None = None
                 continue
             path.append(nxt)
             visited.add(nxt)
-            backtrack(nxt, score + w)
+            yield from backtrack(nxt, score + w)
             path.pop()
             visited.remove(nxt)
 
-    backtrack(start, 0)
+    yield from backtrack(start, 0)
 
     if best_score < 0:
         return None
     return Solution(best_path, best_score, explored)
+
+
+def solve(graph: WeightedGraph, start: Cell, on_step: StepCallback | None = None) -> Solution | None:
+    steps = solve_steps(graph, start, on_step)
+    while True:
+        try:
+            next(steps)
+        except StopIteration as result:
+            return result.value

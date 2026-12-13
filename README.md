@@ -29,8 +29,8 @@ pip install -r requirements.txt
 ## Ejecutar
 
 ```bash
-python main.py                   # intro de DALIDI GAMES, título y START -> Tutorial 1
-python main.py --skip-intro      # empieza en la pantalla de título
+python main.py                   # abre el título; START -> Tutorial 1
+python main.py --show-intro      # reproduce el intro de DALIDI GAMES antes del título
 python main.py --level 3         # entra directo al nivel 3
 pytest -q                        # tests del modelo y del solver
 python docs/build_document.py    # regenera el documento Word
@@ -42,6 +42,7 @@ python docs/build_document.py    # regenera el documento Word
 |---|---|
 | Cualquier tecla / clic (intro) | Saltar el intro |
 | Enter / Espacio / clic en START | Empezar (abre el Tutorial 1) |
+| I (pantalla de título) | Ver el intro de DALIDI GAMES |
 | Enter / Espacio (globo del pingüino) | Siguiente página del tutorial (Esc la salta) |
 | Flechas | Mover al patinador |
 | V / F | Responder la pregunta de lógica (Esc la cancela) |
@@ -53,9 +54,10 @@ python docs/build_document.py    # regenera el documento Word
 | N / P | Nivel siguiente / anterior |
 | Esc | Volver al menú (en el menú: salir) |
 
-Al abrir el juego aparece el intro animado de DALIDI GAMES (DAni, LIa y DIego: fondo negro,
-logo de bloques de hielo y sonido chiptune original), luego la pantalla de título con un solo botón
-START que lleva directo al primer tutorial. El pingüino guía (inspirado en Piplup) y el
+Por defecto el juego abre directamente la pantalla de título, con un botón START que lleva al
+primer tutorial. El intro animado de DALIDI GAMES (Dani, Lia y Diego: fondo negro, logo de bloques
+de hielo y sonido chiptune original) se conserva: pulsa **I** en el título o ejecuta
+`python main.py --show-intro` para verlo. El pingüino guía (inspirado en Piplup) y el
 patinador comparten estilo (contorno oscuro, dos tonos por color, ojos grandes). El pingüino
 explica cada paso con globos de diálogo que salen de él, hace las preguntas de los
 icebergs y avisa si aciertas o fallas. Al completar un nivel aparece un popup con
@@ -182,6 +184,7 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 ## TODOs
 
 - [x] Añadir un ciclo asíncrono para navegador y ejecutar allí el solver sin hilos
+- [x] Dividir la búsqueda web en lotes para que el ciclo de pantalla siga respondiendo
 - [x] Generar localmente el paquete web con `pygbag`
 - [x] Confirmar que el build web carga y que el equipo puede jugarlo en navegador
 - [x] Desplegar en GitHub Pages y verificar el enlace público
@@ -200,8 +203,9 @@ descarta prefijos si las celdas restantes quedan desconectadas o si más de una 
 un vecino disponible: solo una puede ser el extremo y una celda sin vecinos no puede visitarse.
 `Solution.explored` registra los nodos explorados; `on_step` permite
 recibir cada estado de búsqueda, pero aún no está conectado a una animación. En escritorio el
-juego calcula la ruta óptima en segundo plano; en navegador la calcula de forma síncrona para
-evitar depender de hilos. En ambos modos, **S** muestra una ruta óptima.
+juego calcula la ruta óptima en segundo plano; en navegador la búsqueda cede el control entre
+lotes de nodos para no congelar la pantalla. En ambos modos, **S** muestra una ruta óptima cuando
+está lista.
 
 ## Publicación web: estado y pasos pendientes
 

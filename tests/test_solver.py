@@ -1,5 +1,7 @@
+import pytest
+
 from frozen_paths.level import list_levels, load_level, parse_level
-from frozen_paths.solver import solve
+from frozen_paths.solver import solve, solve_steps
 
 
 def is_valid_path(graph, path):
@@ -20,6 +22,21 @@ def test_picks_heavier_route():
     solution = solve(level.graph, level.start)
     assert solution.path[1] == (0, 1)
     assert solution.score == 7
+
+
+def test_solve_steps_yields_and_returns_the_same_best_route():
+    level = parse_level({
+        "grid": ["S.", ".."],
+        "weights": [{"a": [0, 0], "b": [0, 1], "w": 5}],
+    })
+    steps = solve_steps(level.graph, level.start)
+
+    assert next(steps) is None
+    with pytest.raises(StopIteration) as finished:
+        while True:
+            next(steps)
+
+    assert finished.value.value == solve(level.graph, level.start)
 
 
 def test_no_solution_returns_none():

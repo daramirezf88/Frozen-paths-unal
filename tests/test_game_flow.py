@@ -4,10 +4,12 @@ from pathlib import Path
 import pygame
 import pytest
 
+import main as game_entry
 from frozen_paths.game.config import SCALE
 from frozen_paths.game import audio
 from frozen_paths.game.app import Game
 from frozen_paths.level import list_levels
+from frozen_paths.solver import Solution
 
 LEVELS_DIR = Path(__file__).resolve().parents[1] / "levels"
 
@@ -39,6 +41,36 @@ def test_intro_can_be_skipped_to_the_title_screen(game):
     game.handle_key(pygame.K_SPACE)
 
     assert game.mode == "splash"
+
+
+def test_intro_can_be_reopened_from_the_title_screen(game):
+    game.open_splash()
+
+    game.handle_key(pygame.K_i)
+
+    assert game.mode == "intro"
+
+
+@pytest.mark.parametrize(
+    ("arguments", "skip_intro"),
+    [([], True), (["--show-intro"], False), (["--skip-intro"], True)],
+)
+def test_entry_point_skips_intro_by_default_but_keeps_an_opt_in(monkeypatch, arguments, skip_intro):
+    captured = {}
+
+    class StubGame:
+        def __init__(self, _levels, _start, skip_intro, web_mode):
+            captured["skip_intro"] = skip_intro
+
+        def run(self):
+            pass
+
+    monkeypatch.setattr(game_entry, "Game", StubGame)
+    monkeypatch.setattr(game_entry, "list_levels", lambda _directory: [])
+
+    game_entry.main(arguments)
+
+    assert captured["skip_intro"] is skip_intro
 
 
 def test_start_button_goes_straight_to_the_first_tutorial(game):
@@ -112,15 +144,38 @@ def test_winning_a_level_waits_for_enter_before_the_next_one(game):
     assert game.index == 1 and game.tutorial_page == 0
 
 
-def test_web_mode_solves_without_starting_a_worker_thread(monkeypatch):
+def test_web_mode_defers_solver_and_yields_during_search(monkeypatch):
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
     monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
     pygame.init()
     try:
         game = Game(list_levels(LEVELS_DIR), start_index=0, web_mode=True)
 
-        assert game.optimal[0] is not None
+        assert 0 not in game.optimal
+        assert game.pending_solver_indices == {0}
         assert game.solver_threads == {}
+        game.toggle_solution()
+        assert game.show_solution and game.solved and 0 not in game.optimal
+
+        def fake_steps(_graph, _start):
+            for _ in range(257):
+                yield None
+            return Solution([(0, 0)], 0, 257)
+
+        monkeypatch.setattr("frozen_paths.game.app.solve_steps", fake_steps)
+
+        async def verify_yields():
+            game._start_pending_web_solvers()
+            task = game.solver_tasks[0]
+            await asyncio.sleep(0)
+            assert not task.done()
+            await task
+
+        asyncio.run(verify_yields())
+
+        assert game.optimal[0] == Solution([(0, 0)], 0, 257)
+        assert game.solution == game.optimal[0]
+        assert game.solver_tasks == {}
     finally:
         pygame.quit()
 
