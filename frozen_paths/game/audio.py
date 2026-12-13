@@ -4,6 +4,8 @@ Every function fails silently (with a warning) when audio is unavailable so the
 game keeps working on machines without a sound device.
 """
 
+from __future__ import annotations
+
 from array import array
 import math
 import random
@@ -20,14 +22,20 @@ def _mixer_ready() -> bool:
     global _disabled
     if _disabled:
         return False
-    if not pygame.mixer.get_init():
+    mixer = getattr(pygame, "mixer", None)
+    if mixer is None:
+        warnings.warn("Audio unavailable: pygame.mixer is not available on this platform.",
+                      RuntimeWarning, stacklevel=2)
+        _disabled = True
+        return False
+    if not mixer.get_init():
         try:
-            pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
+            mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
         except pygame.error as error:
             warnings.warn(f"Audio unavailable: {error}", RuntimeWarning, stacklevel=3)
             _disabled = True
             return False
-    if pygame.mixer.get_init()[1] != -16:
+    if mixer.get_init()[1] != -16:
         warnings.warn("Sounds require signed 16-bit mixer audio.", RuntimeWarning, stacklevel=3)
         _disabled = True
         return False

@@ -4,7 +4,8 @@ Juego de pistas de hielo en pixel art (inspirado en los acertijos de hielo de Po
 
 ![screenshot](docs/screenshot.png)
 
-> Estado: **POC** (prueba de concepto).
+> Estado: **juego funcional en escritorio y navegador (prueba local)**. La publicación web
+> en GitHub Pages y la entrega del documento en Google Docs todavía están pendientes.
 
 ## Instalación
 
@@ -66,14 +67,16 @@ Los sonidos y gráficos se generan por código: no hay archivos de imagen ni de 
 
 ## Modelo matemático (resumen)
 
-- Tablero `T = [R] x [C]`, rocas `B ⊆ T`.
+- Tablero `T = [R] x [C]`, casillas bloqueadas `B ⊆ T` (rocas y agua).
 - Grafo `G = (V, E, w)` con `V = T \ B`, `E` = pares de celdas a distancia Manhattan 1 y `w: E → ℤ⁺` (pesos por nivel).
 - Jugada válida: avanzar a un vecino no visitado. Victoria: el camino es hamiltoniano. Puntaje: suma de pesos.
 - **Prop. 1**: `G` es bipartito (coloración `(r + c) mod 2`).
 - **Prop. 2**: si hay camino hamiltoniano desde `s ∈ A`, entonces `|A| - |B| ∈ {0, 1}` (se usa para marcar niveles como *Viable/Imposible*).
-- **Prop. 3**: el backtracking (con poda por cota superior) termina y encuentra el óptimo.
+- **Prop. 3**: el backtracking termina y encuentra el óptimo usando podas estructurales y una cota superior.
 
-Detalle completo y demostraciones en [`docs/Frozen_Paths_Documento.docx`](docs/Frozen_Paths_Documento.docx).
+Desarrollo matemático en [`docs/Frozen_Paths_Documento.docx`](docs/Frozen_Paths_Documento.docx).
+Es un borrador de trabajo: falta adaptarlo a la plantilla del curso, completar los datos del
+grupo y compartir la versión final en Google Docs.
 
 ## Estructura del proyecto
 
@@ -104,6 +107,7 @@ frozen-paths/
 │       ├── pixel_art.py        # sprites procedurales (patinador, pingüino, roca, hielo)
 │       └── pixel_font.py       # fuente arcade 5x7 (tildes, flechas, símbolos lógicos)
 ├── tests/                      # pytest: nivel, análisis, solver
+├── pygbag.ini                  # excluye el entorno virtual del paquete web
 └── docs/
     ├── build_document.py       # genera el Word con python-docx
     ├── Frozen_Paths_Documento.docx
@@ -141,14 +145,14 @@ Las respuestas **no están escritas en ningún lado**: `frozen_paths/logic.py` a
 
 Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator` que devuelva una `Question` con `answer` calculada por `evaluate`, `equivalent` o `is_tautology`, y agregar `"nombre"` a `KINDS`.
 
-## Plan de implementación
+## Estado de entrega
 
 | Fase | Entrega | Contenido |
 |---|---|---|
-| 1. POC | Semana 15 (avance, dic 07) | Modelo de grafo, solver, chequeo de paridad, tablero jugable, documento preliminar |
-| 2. Juego | Semana 16 | Visualización animada del solver, más niveles, pantalla de resultados jugador vs óptimo |
-| 3. Publicación | Semana 16 | Build web con `pygbag` en GitHub Pages (la rúbrica pide enlace funcional) |
-| 4. Entrega final | Semana 16 (dic 14) | Documento final (2 a 3 págs., plantilla del curso), video de 3 a 4 min |
+| Aplicación | Implementada para escritorio | Juego Pygame, dos tutoriales, tres niveles, lógica de icebergs, puntaje y ruta óptima |
+| Publicación web | Prueba local validada por el equipo | Juego probado en navegador; falta desplegarlo y comprobar el enlace público |
+| Documento | Formato actual, 2 páginas | Nombre agregado; confirmar declaración de IA y compartir copia en Google Docs |
+| Video | Pendiente | Video de 3–4 minutos según las instrucciones del curso |
 
 ## Checklist
 
@@ -165,19 +169,57 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 - [x] Icebergs lógicos: preguntas de lógica proposicional generadas y resueltas por programa
 
 ### Entrega final
-- [ ] Visualización paso a paso del backtracking (`on_step` en `solver.py`)
-- [ ] Build web (pygbag) y enlace en GitHub Pages
-- [ ] Documento adaptado a la plantilla del curso (2 a 3 páginas)
+- [x] Aplicación de escritorio con cinco niveles (dos tutoriales y tres niveles de juego)
+- [x] Modelo matemático, reglas formales y demostraciones en el borrador del documento
+- [x] Usar el formato actual y verificar que el documento tenga 2 páginas
+- [x] Agregar el nombre proporcionado para el integrante
+- [ ] Confirmar la declaración de uso de IA
+- [x] Crear y probar localmente la versión web; el equipo confirma que el juego funciona en navegador
+- [ ] Publicar en GitHub Pages y comprobar el enlace funcional
+- [ ] Compartir el documento final en Google Docs
 - [ ] Video (3 a 4 min, todos los integrantes)
 
 ## TODOs
 
-- [ ] Agregar integrantes del grupo (README y documento)
-- [ ] Animación del solver explorando rutas (hook `on_step` ya disponible)
-- [ ] Poda adicional: descartar si las celdas no visitadas quedan desconectadas
-- [ ] Pantalla final: ruta del jugador vs ruta óptima lado a lado
-- [ ] Más niveles con dificultad creciente (ya hay 3 niveles además de los tutoriales; falta uno *Imposible* por paridad)
-- [ ] Movimientos especiales (saltos/piruetas) como aristas extra con peso propio
-- [x] Sonidos y animación de deslizamiento
-- [ ] Migrar a pygbag (loop `async`) y desplegar en GitHub Pages
-- [ ] Declarar uso de herramientas de IA en el documento final
+- [x] Añadir un ciclo asíncrono para navegador y ejecutar allí el solver sin hilos
+- [x] Generar localmente el paquete web con `pygbag`
+- [x] Confirmar que el build web carga y que el equipo puede jugarlo en navegador
+- [ ] Desplegar en GitHub Pages y verificar el enlace público
+- [ ] Conectar el callback `on_step` del solver a una visualización paso a paso (el callback existe, pero el juego todavía no lo usa)
+- [ ] Completar integrantes, plantilla y declaración final de uso de IA en el documento
+- [ ] Compartir la versión final del documento en Google Docs y grabar el video requerido
+
+Las mejoras opcionales que no bloquean por sí solas la entrega incluyen agregar movimientos especiales
+y niveles adicionales, o mostrar lado a lado la ruta del jugador y una ruta óptima.
+
+## Solver
+
+El solver explora caminos hamiltonianos mediante backtracking y devuelve una ruta de puntaje máximo.
+Además de la cota superior basada en la suma de las aristas más pesadas que aún podrían usarse,
+descarta prefijos si las celdas restantes quedan desconectadas o si más de una tiene como máximo
+un vecino disponible: solo una puede ser el extremo y una celda sin vecinos no puede visitarse.
+`Solution.explored` registra los nodos explorados; `on_step` permite
+recibir cada estado de búsqueda, pero aún no está conectado a una animación. En escritorio el
+juego calcula la ruta óptima en segundo plano; en navegador la calcula de forma síncrona para
+evitar depender de hilos. En ambos modos, **S** muestra una ruta óptima.
+
+## Publicación web: estado y pasos pendientes
+
+El repositorio contiene el código fuente público y ya incluye un ciclo asíncrono para navegador
+(`Game.run_web()`), seleccionado en la plataforma `emscripten`. El build local se probó en navegador
+y el equipo confirmó que el juego funciona. Aún falta desplegarlo y comprobar el enlace público.
+Si el build WASM no tiene `pygame.mixer`, el juego continúa sin sonido.
+
+El workflow `.github/workflows/deploy-pages.yml` construye la versión web con Pygbag y la publica
+automáticamente al actualizar `main`. En GitHub, configura **Settings → Pages → Build and deployment
+→ Source: GitHub Actions**. Tras integrar los cambios en `main`, revisa la ejecución del workflow y
+abre el enlace que GitHub Pages muestra en su entorno `github-pages`.
+
+Para una prueba local, con el entorno Python activado, ejecuta `pygbag main.py`. El archivo
+`pygbag.ini` excluye `.venv`: aunque Git lo ignore, Pygbag también inspecciona archivos ignorados por
+Git y puede intentar empaquetar WAV de los ejemplos de Pygame. La compilación crea `build/web`;
+generar esos archivos por sí solo no confirma que el juego cargue y funcione.
+
+`main.py` importa Pygame directamente para que Pygbag detecte y descargue `pygame-ce` para WASM,
+incluso cuando el resto de imports del juego están en otros módulos. En la página local, espera a
+que termine la carga y pulsa **AIO ▶** o haz clic en el juego para iniciarlo.
