@@ -28,14 +28,15 @@ Esta separación es importante para la rúbrica: *"si se quita el modelo matemá
 
 ## 3. Flujo de ejecución
 
-1. `python main.py` ejecuta `main()`.
+1. `python main.py` ejecuta `main()` y abre la pantalla de título.
 2. `list_levels("levels")` devuelve los `level_*.json` ordenados.
 3. `Game(...)` inicializa pygame, construye los sprites y **carga todos los niveles** (`load_level`) calculando su viabilidad (`hamiltonian_path_feasible`).
-4. Si no se pasó `--level`, reproduce el intro de DALIDI GAMES (DAni, LIa, DIego) (`mode = "intro"`, se salta con cualquier tecla o clic), luego la pantalla de título (`mode = "splash"`) con un solo botón START que abre directamente el Tutorial 1. Con `--skip-intro` empieza en el título; con `--level N` entra directo al nivel.
-5. `Game.run()` es el loop principal (30 FPS):
+4. El intro de DALIDI GAMES se conserva, pero no se reproduce automáticamente: pulsa **I** en el título o ejecuta `python main.py --show-intro`. Al terminar vuelve al título (`mode = "splash"`); START abre el Tutorial 1. `--level N` entra directamente al nivel N. `--skip-intro` se conserva como alias compatible.
+5. En escritorio, `Game.run()` es el loop principal (30 FPS):
    - lee eventos de teclado y los manda a `handle_key`;
    - llama `draw()`;
    - `clock.tick(FPS)` limita la velocidad.
+6. En navegador, `Game.run_web()` procesa los mismos eventos y dibuja igual, pero cede el control al event loop con `asyncio.sleep`. Esto permite mantener la interfaz activa mientras se resuelven niveles.
 
 ## 4. Módulos de la capa matemática
 
@@ -106,14 +107,15 @@ Estado de la búsqueda:
 La función interna `backtrack(current, score)`:
 
 1. Si `len(path) == total`, el camino es hamiltoniano: si mejora, se guarda una **copia** (`list(path)`), porque `path` se seguirá modificando.
-2. **Poda por cota superior**: faltan `remaining` aristas; en el mejor caso cada una vale `w_max`. Si `score + remaining * w_max <= best_score`, ninguna extensión puede superar al mejor y se corta la rama.
-3. Para cada vecino no visitado: **elegir** (`append`, `add`), **explorar** (recursión), **deshacer** (`pop`, `remove`). Ese patrón de tres pasos es el backtracking.
+2. **Poda estructural** (`_can_finish`): comprueba que todos los vértices sin visitar sigan conectados con la posición actual. También descarta la rama si más de un vértice libre tiene como máximo un vecino disponible: solo uno puede ser el extremo final.
+3. **Poda por cota superior**: faltan `remaining` aristas. Como cada arista de un camino es distinta, la suma de las `remaining` aristas de mayor peso del grafo es una cota superior segura. Si `score + top_sum[remaining] <= best_score`, ninguna extensión puede mejorar la mejor solución y se corta la rama.
+4. Para cada vecino no visitado: **elegir** (`append`, `add`), **explorar** (recursión), **deshacer** (`pop`, `remove`). Ese patrón de tres pasos es el backtracking.
 
-Si nunca se completó un camino, `best_score` sigue en `-1` y se devuelve `None`.
+Si nunca se completó un camino, `best_score` sigue en `-1` y se devuelve `None`. `solve_steps` implementa la búsqueda como generador y cede después de explorar cada nodo; `solve` consume ese generador hasta terminar para conservar la interfaz síncrona usada por escritorio y pruebas.
 
-`on_step` es un *hook* opcional: se llama en cada nodo explorado con el camino y el puntaje. Hoy no se usa; está pensado para la animación del solver (TODO).
+`on_step` es un *hook* opcional: se llama en cada nodo explorado con el camino y el puntaje. Hoy no se usa para animar la búsqueda.
 
-**Complejidad:** exponencial en el peor caso (el problema es NP-completo). En el nivel 3 (23 celdas) explora unos 5 000 nodos, instantáneo. Tableros de más de ~7x7 pueden volverse lentos.
+**Complejidad:** exponencial en el peor caso (el problema es NP-completo). Los niveles son pequeños y las podas reducen la búsqueda, pero un nivel más grande puede tardar mucho.
 
 ## 5. Módulos de la capa de juego
 
@@ -149,7 +151,7 @@ Fuente arcade propia de 5x7 (mayúsculas, ancho proporcional) con tildes, Ñ, ¿
 ### 5.4b `ui.py`, `intro.py` y `audio.py`
 
 - `ui.py`: widgets en pixel art. `keycap` dibuja una tecla con cara clara y borde inferior; `control_hint`/`hint_row` la combinan con su acción; `panel`, `button` (START) y `bubble` (globo de diálogo con colita hacia el pingüino).
-- `intro.py`: `StudioIntro` arma el logo DALIDI (DAni, LIa, DIego) con bloques de hielo que vuelan a su sitio, destello, letras de GAMES una a una, los tres nombres con su sílaba en dorado y fundido a negro (unos 4 s).
+- `intro.py`: `StudioIntro` arma el logo DALIDI (Dani, Lia, Diego) con bloques de hielo que vuelan a su sitio, destello, letras de GAMES una a una, los tres nombres con su sílaba en dorado y fundido a negro (unos 4 s). El título permite reproducirlo con **I**.
 - `audio.py`: sonidos chiptune sintetizados al vuelo (sin archivos): `play_intro` sincronizado con la animación y `play(nombre)` para mover, deshacer, pregunta, acierto, fallo, sin salida y victoria. Si no hay dispositivo de audio, solo avisa con un warning.
 
 ### 5.5 `menu.py`: selector de niveles
@@ -162,20 +164,20 @@ Fuente arcade propia de 5x7 (mayúsculas, ancho proporcional) con tildes, Ñ, ¿
 
 ### 5.6 `app.py`: la clase `Game`
 
-Modos: `"intro"`, `"splash"`, `"menu"`, `"play"` y `"ending"`. Flujo: intro → título (START) → Tutorial 1 → Tutorial 2 → Nivel 1 → pantalla final → menú.
+Modos: `"intro"`, `"splash"`, `"menu"`, `"play"` y `"ending"`. El flujo normal es título (START) → Tutorial 1 → Tutorial 2 → Nivel 1 → pantalla final → menú. El intro opcional lleva al título y también puede abrirse desde este con **I**.
 
 El pingüino vive en la columna derecha y **habla con globos** que salen de él (`speech()` decide qué dice, `draw_guide()` lo dibuja con una animación de crecimiento). Prioridad: página de tutorial → pregunta del iceberg → resultado de la respuesta → sin salida → pista. Las páginas de tutorial (`TUTORIALS`) pueden resaltar en el tablero el patinador, los pesos o los icebergs.
 
 La pregunta del iceberg se muestra sin redundancia: datos previos (`question.context`), fórmula en símbolos (grande), cómo se lee (`question.lines`) y la pregunta (`question.ask`). La leyenda de símbolos se explica una sola vez en el Tutorial 2.
 
-Al ganar aparece un **popup centrado** (`draw_win_popup`) con estrellas, puntos vs. puntaje máximo y teclas SIGUIENTE/REPETIR; el resto de la pantalla se oscurece. El óptimo se calcula en un hilo en segundo plano al cargar cada nivel (`_start_solver`), así el popup no congela el juego.
+Al ganar aparece un **popup centrado** (`draw_win_popup`) con estrellas, puntos vs. puntaje máximo y teclas SIGUIENTE/REPETIR; el resto de la pantalla se oscurece. En escritorio, el óptimo se calcula en un hilo en segundo plano al cargar cada nivel. En navegador, `_start_solver` pone el nivel en cola y `run_web` crea una tarea que avanza hasta 256 nodos por lote, luego cede el control. Así el tablero puede responder mientras el máximo sigue calculándose. Si se pulsa **S** durante la búsqueda, la ruta se muestra cuando esté lista.
 
 Las teclas dibujadas en pantalla (`add_hints`) también se pueden pulsar con el ratón (`click_targets`).
 
 **Estado de una partida**
 - `self.path`: el camino del jugador `P = (v₀, …, vₖ)`.
 - `self.score`: `W(P)`.
-- `self.solution`, `self.solved`, `self.show_solution`: ruta óptima mostrada con S (sale de `self.optimal`, calculado en segundo plano).
+- `self.solution`, `self.solved`, `self.show_solution`: ruta óptima mostrada con S (sale de `self.optimal`; en web puede no estar lista inmediatamente).
 
 **Reglas del documento implementadas aquí**
 
@@ -185,6 +187,7 @@ Las teclas dibujadas en pantalla (`add_hints`) también se pueden pulsar con el 
 | R2 victoria | propiedad `won`: `len(path) == |V|` |
 | R3 bloqueo | propiedad `stuck`: todos los vecinos del último vértice ya están en el camino |
 | R4 puntaje | `score += graph.weight(...)` en cada movimiento; `undo` lo resta |
+| R5 iceberg | `try_move` inicia una pregunta; `answer_iceberg` rompe el grupo y avanza si la respuesta es correcta |
 
 **Teclado (`handle_key`)**
 - En menú delega a `LevelMenu.handle_key`.
@@ -206,8 +209,8 @@ Al final, escala `canvas` a la ventana, dibuja el texto y `display.flip()`.
 - `conftest.py`: agrega la raíz del proyecto al `sys.path` para importar `frozen_paths` sin instalarlo.
 - `test_level.py`: grilla a grafo, pesos simétricos, error si el peso cae en una arista inexistente.
 - `test_analysis.py`: bipartición de una grilla, rechazo por paridad, rechazo por desconexión.
-- `test_solver.py`: elige la ruta más pesada, devuelve `None` si no hay solución, y valida caminos para los niveles incluidos.
-- `test_game_flow.py`: intro que se puede saltar, START que abre el Tutorial 1, tutoriales, apertura de icebergs, popup de victoria, felicitación final y que todas las pantallas se dibujen sin errores.
+- `test_solver.py`: elige la ruta más pesada, comprueba que `solve_steps` produzca el mismo óptimo, devuelve `None` si no hay solución y valida los niveles incluidos.
+- `test_game_flow.py`: intro opcional y tecla I para volver a abrirlo, START que abre el Tutorial 1, tutoriales, apertura de icebergs, popup de victoria, solver web por lotes y que todas las pantallas se dibujen sin errores.
 
 Ejecutar: `pytest -q`.
 
@@ -224,6 +227,8 @@ Ejecutar: `pytest -q`.
 
 **Cambiar colores o tamaño**: `config.py` (`PALETTE`, `SCALE`).
 
+**Publicar la web**: `.github/workflows/deploy-pages.yml` construye con Pygbag y despliega desde `main` a [GitHub Pages](https://daramirezf88.github.io/Frozen-paths-unal/).
+
 **Animar el solver** (TODO): pasar un `on_step` a `solve` que guarde los caminos en una lista y reproducirlos frame a frame en `draw_game`.
 
 **Movimientos especiales** (TODO): son aristas adicionales en `parse_level` (por ejemplo entre celdas a distancia 2 sobre una roca) con su propio peso. El solver y las reglas no cambian, porque solo dependen del grafo. Ojo: un salto de distancia 2 conecta celdas del **mismo color**, así que el grafo podría dejar de ser bipartito y la Proposición 2 dejaría de aplicar (el código ya lo contempla).
@@ -232,7 +237,7 @@ Ejecutar: `pytest -q`.
 
 - *¿Dónde está la definición de arista en el código?* `level.py`, bucle con `DIRECTIONS` en `parse_level`.
 - *¿Cómo verifican una jugada?* `Game.try_move` consulta `graph.has_edge` y que el destino no esté en `path`.
-- *¿Por qué la poda no pierde el óptimo?* Porque toda extensión agrega exactamente `remaining` aristas y cada una pesa a lo sumo `w_max`; si ni así supera al mejor, nada de esa rama lo hará.
+- *¿Por qué la cota superior no pierde el óptimo?* Toda extensión agrega `remaining` aristas distintas; su suma no puede superar la suma de las `remaining` aristas más pesadas de todo el grafo. Si ni esa cota supera el mejor puntaje, ninguna extensión lo hará. La poda estructural también solo descarta estados que ya no pueden terminar en un camino hamiltoniano.
 - *¿Por qué termina el backtracking?* Cada llamada agrega un vértice no visitado; la profundidad está acotada por `|V|` y cada nodo tiene a lo sumo 4 hijos.
 - *¿"Viable" garantiza solución?* No, es condición necesaria. La garantía la da el solver.
 - *¿Qué pasa si el grafo no es bipartito?* `bipartition` devuelve `None` y la verificación de paridad no se aplica.
