@@ -4,7 +4,11 @@ Without options it plays the DALIDI GAMES intro, then the title screen; START op
 """
 
 import argparse
+import asyncio
+import sys
 from pathlib import Path
+
+import pygame  # Expose the web runtime dependency to Pygbag's entry-point scanner.
 
 from frozen_paths.game.app import Game
 from frozen_paths.level import list_levels
@@ -19,7 +23,16 @@ def main() -> None:
     args = parser.parse_args()
 
     start = None if args.level is None else args.level - 1
-    Game(list_levels(LEVELS_DIR), start, skip_intro=args.skip_intro).run()
+    game = Game(
+        list_levels(LEVELS_DIR),
+        start,
+        skip_intro=args.skip_intro,
+        web_mode=sys.platform == "emscripten",
+    )
+    if sys.platform == "emscripten":
+        asyncio.run(game.run_web())
+    else:
+        game.run()
 
 
 if __name__ == "__main__":

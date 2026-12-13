@@ -1,9 +1,11 @@
+import asyncio
 from pathlib import Path
 
 import pygame
 import pytest
 
 from frozen_paths.game.config import SCALE
+from frozen_paths.game import audio
 from frozen_paths.game.app import Game
 from frozen_paths.level import list_levels
 
@@ -108,3 +110,38 @@ def test_winning_a_level_waits_for_enter_before_the_next_one(game):
     assert game.index == 0
     game.handle_key(pygame.K_RETURN)
     assert game.index == 1 and game.tutorial_page == 0
+
+
+def test_web_mode_solves_without_starting_a_worker_thread(monkeypatch):
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    pygame.init()
+    try:
+        game = Game(list_levels(LEVELS_DIR), start_index=0, web_mode=True)
+
+        assert game.optimal[0] is not None
+        assert game.solver_threads == {}
+    finally:
+        pygame.quit()
+
+
+def test_web_loop_draws_and_exits_on_quit(game, monkeypatch):
+    events = [pygame.event.Event(pygame.QUIT)]
+    drawn = []
+    monkeypatch.setattr(pygame.event, "get", lambda: events)
+    monkeypatch.setattr(game, "draw", lambda: drawn.append(True))
+
+    asyncio.run(game.run_web())
+
+    assert drawn
+
+
+def test_audio_effects_are_optional_when_platform_has_no_mixer(monkeypatch):
+    monkeypatch.delattr(pygame, "mixer")
+    monkeypatch.setattr(audio, "_disabled", False)
+
+    with pytest.warns(RuntimeWarning, match="pygame.mixer is not available"):
+        audio.preload()
+
+    audio.play("move")
+    audio.play_intro(0.5, 1.0, 0.1, 4)

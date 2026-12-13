@@ -1,5 +1,6 @@
 """Game loop: studio intro, title screen, tutorials, play, logic icebergs and results."""
 
+import asyncio
 import math
 import random
 import threading
@@ -85,9 +86,16 @@ class Particle:
 
 
 class Game:
-    def __init__(self, level_paths: list[Path], start_index: int | None = None, skip_intro: bool = False) -> None:
+    def __init__(
+        self,
+        level_paths: list[Path],
+        start_index: int | None = None,
+        skip_intro: bool = False,
+        web_mode: bool = False,
+    ) -> None:
         pygame.init()
         pygame.display.set_caption("Frozen Paths")
+        self.web_mode = web_mode
         self.sprites = SpriteSheet()
         self.layer = TextLayer()
         self.clock = pygame.time.Clock()
@@ -107,7 +115,7 @@ class Game:
         self.labels = level_labels(self.levels)
         self.questions = QuestionGenerator()  # preguntas nuevas en cada iceberg
         self.best_scores: dict[int, int] = {}  # level index -> best completed score
-        self.optimal: dict[int, Solution | None] = {}  # filled by background solver threads
+        self.optimal: dict[int, Solution | None] = {}  # filled by the solver
         self.solver_threads: dict[int, threading.Thread] = {}
         self.menu = LevelMenu(self.levels, self.feasibility, self.best_scores, self.labels)
 
@@ -213,6 +221,10 @@ class Game:
             return
         level = self.levels[index]
 
+        if self.web_mode:
+            self.optimal[index] = solve(level.graph, level.start)
+            return
+
         def work() -> None:
             self.optimal[index] = solve(level.graph, level.start)
 
@@ -226,7 +238,10 @@ class Game:
 
     def toggle_solution(self) -> None:
         if self.index not in self.optimal:
-            self.solver_threads[self.index].join()
+            if self.web_mode:
+                self._start_solver(self.index)
+            else:
+                self.solver_threads[self.index].join()
         self.solution = self.optimal[self.index]
         self.solved = True
         self.show_solution = not self.show_solution
@@ -889,18 +904,30 @@ class Game:
 
     # ---------- loop ----------
 
+    def _run_frame(self) -> bool:
+        running = True
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN:
+                running = self.handle_key(event.key)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                running = self.handle_mouse(event.pos)
+        if self.mode == "intro" and self.intro.done(self.elapsed()):
+            self.open_splash()
+        self.draw()
+        return running
+
     def run(self) -> None:
         running = True
         while running:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    running = False
-                elif event.type == pygame.KEYDOWN:
-                    running = self.handle_key(event.key)
-                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    running = self.handle_mouse(event.pos)
-            if self.mode == "intro" and self.intro.done(self.elapsed()):
-                self.open_splash()
-            self.draw()
+            running = self._run_frame()
             self.clock.tick(FPS)
+        pygame.quit()
+
+    async def run_web(self) -> None:
+        running = True
+        while running:
+            running = self._run_frame()
+            await asyncio.sleep(1 / FPS)
         pygame.quit()
