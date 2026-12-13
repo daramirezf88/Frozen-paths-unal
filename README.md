@@ -4,8 +4,8 @@ Juego de pistas de hielo en pixel art (inspirado en los acertijos de hielo de Po
 
 ![screenshot](docs/screenshot.png)
 
-> Estado: **juego funcional en escritorio y navegador (prueba local)**. La publicación web
-> en GitHub Pages y la entrega del documento en Google Docs todavía están pendientes.
+> Estado: **juego publicado y funcional en escritorio y navegador**. Versión web:
+> [Abrir Frozen Paths](https://daramirezf88.github.io/Frozen-paths-unal/).
 
 ## Instalación
 
@@ -150,7 +150,7 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 | Fase | Entrega | Contenido |
 |---|---|---|
 | Aplicación | Implementada para escritorio | Juego Pygame, dos tutoriales, tres niveles, lógica de icebergs, puntaje y ruta óptima |
-| Publicación web | Prueba local validada por el equipo | Juego probado en navegador; falta desplegarlo y comprobar el enlace público |
+| Publicación web | Publicada en GitHub Pages | [Abrir Frozen Paths](https://daramirezf88.github.io/Frozen-paths-unal/) |
 | Documento | Formato actual, 2 páginas | Nombre agregado; confirmar declaración de IA y compartir copia en Google Docs |
 | Video | Pendiente | Video de 3–4 minutos según las instrucciones del curso |
 
@@ -175,7 +175,7 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 - [x] Agregar el nombre proporcionado para el integrante
 - [ ] Confirmar la declaración de uso de IA
 - [x] Crear y probar localmente la versión web; el equipo confirma que el juego funciona en navegador
-- [ ] Publicar en GitHub Pages y comprobar el enlace funcional
+- [x] Publicar en GitHub Pages y comprobar el enlace funcional
 - [ ] Compartir el documento final en Google Docs
 - [ ] Video (3 a 4 min, todos los integrantes)
 
@@ -184,7 +184,7 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 - [x] Añadir un ciclo asíncrono para navegador y ejecutar allí el solver sin hilos
 - [x] Generar localmente el paquete web con `pygbag`
 - [x] Confirmar que el build web carga y que el equipo puede jugarlo en navegador
-- [ ] Desplegar en GitHub Pages y verificar el enlace público
+- [x] Desplegar en GitHub Pages y verificar el enlace público
 - [ ] Conectar el callback `on_step` del solver a una visualización paso a paso (el callback existe, pero el juego todavía no lo usa)
 - [ ] Completar integrantes, plantilla y declaración final de uso de IA en el documento
 - [ ] Compartir la versión final del documento en Google Docs y grabar el video requerido
@@ -211,9 +211,9 @@ y el equipo confirmó que el juego funciona. Aún falta desplegarlo y comprobar 
 Si el build WASM no tiene `pygame.mixer`, el juego continúa sin sonido.
 
 El workflow `.github/workflows/deploy-pages.yml` construye la versión web con Pygbag y la publica
-automáticamente al actualizar `main`. En GitHub, configura **Settings → Pages → Build and deployment
-→ Source: GitHub Actions**. Tras integrar los cambios en `main`, revisa la ejecución del workflow y
-abre el enlace que GitHub Pages muestra en su entorno `github-pages`.
+automáticamente al actualizar `main`. GitHub Pages está configurado y la aplicación publicada se
+verificó en [este enlace](https://daramirezf88.github.io/Frozen-paths-unal/). Cada actualización
+integrada en `main` genera una nueva versión en el mismo enlace.
 
 Para una prueba local, con el entorno Python activado, ejecuta `pygbag main.py`. El archivo
 `pygbag.ini` excluye `.venv`: aunque Git lo ignore, Pygbag también inspecciona archivos ignorados por

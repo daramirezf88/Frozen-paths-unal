@@ -131,8 +131,8 @@ def build():
         "El problema del camino hamiltoniano es NP-completo, de modo que el tiempo de búsqueda "
         "puede crecer exponencialmente (Itai et al., 1982). El código incluye un ciclo asíncrono "
         "para navegador y calcula allí el solver sin hilos; el modo de escritorio conserva su ciclo "
-        "y cálculo en segundo plano. El equipo probó el paquete Pygbag en navegador y reporta que "
-        "el juego funciona; aún falta desplegarlo y verificar el enlace público."
+        "y cálculo en segundo plano. La versión web se desplegó en GitHub Pages y se verificó en "
+        "https://daramirezf88.github.io/Frozen-paths-unal/."
     ))
 
     doc.add_heading("Uso de herramientas", level=1)
