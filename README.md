@@ -57,7 +57,7 @@ python docs/build_document.py    # regenera el documento Word
 Por defecto el juego abre directamente la pantalla de título, con un botón START que lleva al
 primer tutorial. El intro animado de DALIDI GAMES (Dani, Lia y Diego: fondo negro, logo de bloques
 de hielo y sonido chiptune original) se conserva: pulsa **I** en el título o ejecuta
-`python main.py --show-intro` para verlo. El pingüino guía (inspirado en Piplup) y el
+`python main.py --show-intro` para verlo. El pingüino guía y el
 patinador comparten estilo (contorno oscuro, dos tonos por color, ojos grandes). El pingüino
 explica cada paso con globos de diálogo que salen de él, hace las preguntas de los
 icebergs y avisa si aciertas o fallas. Al completar un nivel aparece un popup con
@@ -175,11 +175,10 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 - [x] Modelo matemático, reglas formales y demostraciones en el borrador del documento
 - [x] Usar el formato actual y verificar que el documento tenga 2 páginas
 - [x] Agregar el nombre proporcionado para el integrante
-- [ ] Confirmar la declaración de uso de IA
 - [x] Crear y probar localmente la versión web; el equipo confirma que el juego funciona en navegador
 - [x] Publicar en GitHub Pages y comprobar el enlace funcional
-- [ ] Compartir el documento final en Google Docs
-- [ ] Video (3 a 4 min, todos los integrantes)
+- [x] Compartir el documento final en Google Docs
+- [x] Video (3 a 4 min, todos los integrantes)
 
 ## TODOs
 
@@ -188,12 +187,9 @@ Para añadir un tipo nuevo: escribir un método `_nombre` en `QuestionGenerator`
 - [x] Generar localmente el paquete web con `pygbag`
 - [x] Confirmar que el build web carga y que el equipo puede jugarlo en navegador
 - [x] Desplegar en GitHub Pages y verificar el enlace público
-- [ ] Conectar el callback `on_step` del solver a una visualización paso a paso (el callback existe, pero el juego todavía no lo usa)
-- [ ] Completar integrantes, plantilla y declaración final de uso de IA en el documento
-- [ ] Compartir la versión final del documento en Google Docs y grabar el video requerido
+- [x] Completar integrantes, plantilla y declaración final de uso de IA en el documento
+- [x] Compartir la versión final del documento en Google Docs y grabar el video requerido
 
-Las mejoras opcionales que no bloquean por sí solas la entrega incluyen agregar movimientos especiales
-y niveles adicionales, o mostrar lado a lado la ruta del jugador y una ruta óptima.
 
 ## Solver
 
@@ -201,8 +197,7 @@ El solver explora caminos hamiltonianos mediante backtracking y devuelve una rut
 Además de la cota superior basada en la suma de las aristas más pesadas que aún podrían usarse,
 descarta prefijos si las celdas restantes quedan desconectadas o si más de una tiene como máximo
 un vecino disponible: solo una puede ser el extremo y una celda sin vecinos no puede visitarse.
-`Solution.explored` registra los nodos explorados; `on_step` permite
-recibir cada estado de búsqueda, pero aún no está conectado a una animación. En escritorio el
+`Solution.explored` registra los nodos explorados; En escritorio el
 juego calcula la ruta óptima en segundo plano; en navegador la búsqueda cede el control entre
 lotes de nodos para no congelar la pantalla. En ambos modos, **S** muestra una ruta óptima cuando
 está lista.
